@@ -350,8 +350,8 @@ export async function acceptOrder(
     }
 
     // Verify ownership
-    const rResult = await client.query<{ id: string }>(
-      'SELECT id FROM restaurants WHERE owner_id = $1', [restaurantOwnerId]
+    const rResult = await client.query<{ id: string; commission_rate: number }>(
+      'SELECT id, commission_rate FROM restaurants WHERE owner_id = $1', [restaurantOwnerId]
     );
     if (!rResult.rows[0] || rResult.rows[0].id !== order.restaurant_id) {
       const err = new Error('Forbidden') as Error & { statusCode: number };
@@ -365,10 +365,27 @@ export async function acceptOrder(
       throw err;
     }
 
+    // Calculate commission and payouts
+    const commissionRate = rResult.rows[0].commission_rate || 15;
+    const commissionAmount = (order.subtotal * commissionRate) / 100;
+    const restaurantPayout = order.subtotal - commissionAmount;
+    const riderPayout = order.delivery_fee * 0.70;
+    const platformDeliveryRevenue = order.delivery_fee * 0.30;
+    const platformRevenue = commissionAmount + platformDeliveryRevenue;
+
     const updatedResult = await client.query<Order>(
-      `UPDATE orders SET status = 'confirmed', estimated_prep_time_minutes = $1, updated_at = NOW()
-       WHERE id = $2 RETURNING *`,
-      [estimatedPrepMinutes ?? null, orderId]
+      `UPDATE orders 
+       SET status = 'confirmed', 
+           estimated_prep_time_minutes = $1,
+           commission_rate = $2,
+           commission_amount = $3,
+           restaurant_payout = $4,
+           rider_payout = $5,
+           platform_revenue = $6,
+           updated_at = NOW()
+       WHERE id = $7 RETURNING *`,
+      [estimatedPrepMinutes ?? null, commissionRate, commissionAmount, 
+       restaurantPayout, riderPayout, platformRevenue, orderId]
     );
     const updated = updatedResult.rows[0];
     if (!updated) {

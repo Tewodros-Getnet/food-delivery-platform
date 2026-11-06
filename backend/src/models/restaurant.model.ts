@@ -20,6 +20,7 @@ export interface Restaurant {
   promo_banner_image_url?: string | null;
   rejection_reason?: string | null;
   featured_until?: Date | null;
+  commission_rate?: number;
   created_at: Date;
   updated_at: Date;
 }

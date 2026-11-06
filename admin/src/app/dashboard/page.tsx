@@ -11,7 +11,12 @@ import { api } from '@/lib/api';
 
 interface Analytics {
   totalOrders: number;
-  totalRevenue: number;
+  totalGMV: number;
+  platformRevenue: number;
+  commissions: number;
+  deliveryRevenue: number;
+  riderPayoutsPending: number;
+  restaurantPayoutsPending: number;
   activeUsers: number;
   refundFailedCount: number;
   ordersByStatus: { status: string; count: string }[];
@@ -555,8 +560,8 @@ export default function DashboardPage() {
                 }
               />
               <StatCard
-                label="Total Revenue"
-                value={`ETB ${analytics.totalRevenue.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                label="Platform Revenue"
+                value={`ETB ${analytics.platformRevenue.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                 color="bg-green-50"
                 icon={
                   <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -576,6 +581,58 @@ export default function DashboardPage() {
                   </svg>
                 }
               />
+            </div>
+
+            {/* Revenue breakdown card */}
+            <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+              <h2 className="font-semibold text-gray-900 mb-1">Revenue Breakdown</h2>
+              <p className="text-gray-400 text-xs mb-4">Platform earnings and pending payouts</p>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">Commissions (15%)</span>
+                    <span className="font-semibold text-gray-900">
+                      ETB {analytics.commissions.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">Delivery Fees (30%)</span>
+                    <span className="font-semibold text-gray-900">
+                      ETB {analytics.deliveryRevenue.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t border-gray-100">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-900 font-semibold">Total Platform Revenue</span>
+                      <span className="font-bold text-green-600">
+                        ETB {analytics.platformRevenue.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-3 pl-4 border-l border-gray-100">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">Restaurant Payouts</span>
+                    <span className="font-semibold text-orange-600">
+                      ETB {analytics.restaurantPayoutsPending.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">Rider Payouts (70%)</span>
+                    <span className="font-semibold text-blue-600">
+                      ETB {analytics.riderPayoutsPending.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t border-gray-100">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-900 font-semibold">Total GMV</span>
+                      <span className="font-bold text-gray-900">
+                        ETB {analytics.totalGMV.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Charts */}

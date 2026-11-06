@@ -181,23 +181,32 @@ router.get('/my/analytics', authenticate, authorize('restaurant'), async (req: R
     const monthStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
     const [todayStats, weekStats, monthStats, topItems, ordersByStatus, recentOrders, avgPrepTime] = await Promise.all([
-      // Today's orders and revenue
+      // Today's orders and revenue with commission breakdown
       query(
-        `SELECT COUNT(*) as orders, COALESCE(SUM(total), 0) as revenue
+        `SELECT COUNT(*) as orders, 
+                COALESCE(SUM(subtotal), 0) as gross_sales,
+                COALESCE(SUM(commission_amount), 0) as total_commission,
+                COALESCE(SUM(restaurant_payout), 0) as net_earnings
          FROM orders WHERE restaurant_id = $1 AND created_at >= $2
          AND status NOT IN ('pending_payment', 'payment_failed', 'cancelled')`,
         [restaurantId, todayStart]
       ),
       // This week
       query(
-        `SELECT COUNT(*) as orders, COALESCE(SUM(total), 0) as revenue
+        `SELECT COUNT(*) as orders, 
+                COALESCE(SUM(subtotal), 0) as gross_sales,
+                COALESCE(SUM(commission_amount), 0) as total_commission,
+                COALESCE(SUM(restaurant_payout), 0) as net_earnings
          FROM orders WHERE restaurant_id = $1 AND created_at >= $2
          AND status NOT IN ('pending_payment', 'payment_failed', 'cancelled')`,
         [restaurantId, weekStart]
       ),
       // This month
       query(
-        `SELECT COUNT(*) as orders, COALESCE(SUM(total), 0) as revenue
+        `SELECT COUNT(*) as orders, 
+                COALESCE(SUM(subtotal), 0) as gross_sales,
+                COALESCE(SUM(commission_amount), 0) as total_commission,
+                COALESCE(SUM(restaurant_payout), 0) as net_earnings
          FROM orders WHERE restaurant_id = $1 AND created_at >= $2
          AND status NOT IN ('pending_payment', 'payment_failed', 'cancelled')`,
         [restaurantId, monthStart]
@@ -242,16 +251,23 @@ router.get('/my/analytics', authenticate, authorize('restaurant'), async (req: R
     res.json(successResponse({
       today: {
         orders: parseInt(todayStats.rows[0].orders as string, 10),
-        revenue: parseFloat(todayStats.rows[0].revenue as string),
+        grossSales: parseFloat(todayStats.rows[0].gross_sales as string),
+        totalCommission: parseFloat(todayStats.rows[0].total_commission as string),
+        netEarnings: parseFloat(todayStats.rows[0].net_earnings as string),
       },
       week: {
         orders: parseInt(weekStats.rows[0].orders as string, 10),
-        revenue: parseFloat(weekStats.rows[0].revenue as string),
+        grossSales: parseFloat(weekStats.rows[0].gross_sales as string),
+        totalCommission: parseFloat(weekStats.rows[0].total_commission as string),
+        netEarnings: parseFloat(weekStats.rows[0].net_earnings as string),
       },
       month: {
         orders: parseInt(monthStats.rows[0].orders as string, 10),
-        revenue: parseFloat(monthStats.rows[0].revenue as string),
+        grossSales: parseFloat(monthStats.rows[0].gross_sales as string),
+        totalCommission: parseFloat(monthStats.rows[0].total_commission as string),
+        netEarnings: parseFloat(monthStats.rows[0].net_earnings as string),
       },
+      commissionRate: restaurant.commission_rate || 15,
       topItems: topItems.rows,
       ordersByStatus: ordersByStatus.rows,
       recentOrders: recentOrders.rows,

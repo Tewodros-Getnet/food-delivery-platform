@@ -109,9 +109,9 @@ class _RestaurantAnalyticsScreenState
 
   // ── Revenue bar chart: Today / 7 Days / 30 Days ─────────────────────────
   Widget _buildRevenueChart() {
-    final today = double.tryParse(_data!['today']['revenue'].toString()) ?? 0.0;
-    final week  = double.tryParse(_data!['week']['revenue'].toString()) ?? 0.0;
-    final month = double.tryParse(_data!['month']['revenue'].toString()) ?? 0.0;
+    final today = double.tryParse(_data!['today']['netEarnings'].toString()) ?? 0.0;
+    final week  = double.tryParse(_data!['week']['netEarnings'].toString()) ?? 0.0;
+    final month = double.tryParse(_data!['month']['netEarnings'].toString()) ?? 0.0;
 
     final cs = Theme.of(context).colorScheme;
     final bars = [
@@ -121,7 +121,7 @@ class _RestaurantAnalyticsScreenState
     ];
 
     return _SectionCard(
-      title: 'Revenue Overview (ETB)',
+      title: 'Net Earnings (ETB)',
       child: SizedBox(
         height: 180,
         child: _BarChart(bars: bars),
@@ -134,6 +134,7 @@ class _RestaurantAnalyticsScreenState
     final today = _data!['today'] as Map<String, dynamic>;
     final week = _data!['week'] as Map<String, dynamic>;
     final month = _data!['month'] as Map<String, dynamic>;
+    final commissionRate = _data!['commissionRate'] ?? 15;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,7 +148,10 @@ class _RestaurantAnalyticsScreenState
                 child: _KpiCard(
               label: 'Today',
               orders: int.tryParse(today['orders'].toString()) ?? 0,
-              revenue: double.tryParse(today['revenue'].toString()) ?? 0.0,
+              grossSales: double.tryParse(today['grossSales'].toString()) ?? 0.0,
+              commission: double.tryParse(today['totalCommission'].toString()) ?? 0.0,
+              netEarnings: double.tryParse(today['netEarnings'].toString()) ?? 0.0,
+              commissionRate: commissionRate,
               color: Theme.of(context).colorScheme.primary,
             )),
             const SizedBox(width: 8),
@@ -155,7 +159,10 @@ class _RestaurantAnalyticsScreenState
                 child: _KpiCard(
               label: '7 Days',
               orders: int.tryParse(week['orders'].toString()) ?? 0,
-              revenue: double.tryParse(week['revenue'].toString()) ?? 0.0,
+              grossSales: double.tryParse(week['grossSales'].toString()) ?? 0.0,
+              commission: double.tryParse(week['totalCommission'].toString()) ?? 0.0,
+              netEarnings: double.tryParse(week['netEarnings'].toString()) ?? 0.0,
+              commissionRate: commissionRate,
               color: Colors.orange,
             )),
             const SizedBox(width: 8),
@@ -163,7 +170,10 @@ class _RestaurantAnalyticsScreenState
                 child: _KpiCard(
               label: '30 Days',
               orders: int.tryParse(month['orders'].toString()) ?? 0,
-              revenue: double.tryParse(month['revenue'].toString()) ?? 0.0,
+              grossSales: double.tryParse(month['grossSales'].toString()) ?? 0.0,
+              commission: double.tryParse(month['totalCommission'].toString()) ?? 0.0,
+              netEarnings: double.tryParse(month['netEarnings'].toString()) ?? 0.0,
+              commissionRate: commissionRate,
               color: Colors.green.shade600,
             )),
           ],
@@ -467,13 +477,19 @@ class _RestaurantAnalyticsScreenState
 class _KpiCard extends StatelessWidget {
   final String label;
   final int orders;
-  final double revenue;
+  final double grossSales;
+  final double commission;
+  final double netEarnings;
+  final dynamic commissionRate;
   final Color color;
 
   const _KpiCard({
     required this.label,
     required this.orders,
-    required this.revenue,
+    required this.grossSales,
+    required this.commission,
+    required this.netEarnings,
+    required this.commissionRate,
     required this.color,
   });
 
@@ -502,13 +518,28 @@ class _KpiCard extends StatelessWidget {
             'orders',
             style: TextStyle(color: color.withAlpha(180), fontSize: 11),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           Text(
-            'ETB ${revenue.toStringAsFixed(0)}',
+            'Gross: ETB ${grossSales.toStringAsFixed(0)}',
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: color.withAlpha(200)),
+          ),
+          Text(
+            'Commission ($commissionRate%): -ETB ${commission.toStringAsFixed(0)}',
+            style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: Colors.red),
+          ),
+          const Divider(height: 8, thickness: 1),
+          Text(
+            'Net: ETB ${netEarnings.toStringAsFixed(0)}',
             style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color.withAlpha(200)),
+                fontWeight: FontWeight.bold,
+                color: color),
           ),
         ],
       ),

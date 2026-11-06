@@ -215,11 +215,12 @@ router.get('/earnings', authenticate, authorize('rider'), async (req: Request, r
     const result = await query<{
       id: string;
       delivery_fee: number;
+      rider_payout: number | null;
       restaurant_name: string;
       address_line: string;
       updated_at: Date;
     }>(
-      `SELECT o.id, o.delivery_fee, r.name as restaurant_name,
+      `SELECT o.id, o.delivery_fee, o.rider_payout, r.name as restaurant_name,
               a.address_line, o.updated_at
        FROM orders o
        JOIN restaurants r ON r.id = o.restaurant_id
@@ -230,7 +231,11 @@ router.get('/earnings', authenticate, authorize('rider'), async (req: Request, r
     );
 
     const deliveries = result.rows;
-    const totalEarnings = deliveries.reduce((sum, d) => sum + Number(d.delivery_fee), 0);
+    // Use rider_payout if available (70% split), fallback to delivery_fee for old orders
+    const totalEarnings = deliveries.reduce(
+      (sum, d) => sum + Number(d.rider_payout ?? d.delivery_fee), 
+      0
+    );
 
     res.json(successResponse({
       totalDeliveries: deliveries.length,

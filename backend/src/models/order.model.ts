@@ -29,6 +29,11 @@ export interface Order {
   notes?: string | null;
   estimated_delivery_time?: Date | null;
   payment_method?: string | null;
+  commission_rate?: number;
+  commission_amount?: number;
+  restaurant_payout?: number;
+  rider_payout?: number;
+  platform_revenue?: number;
   created_at: Date;
   updated_at: Date;
 }

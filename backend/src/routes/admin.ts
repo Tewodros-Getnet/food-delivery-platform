@@ -711,10 +711,23 @@ router.get('/analytics', ...adminAuth, async (req: Request, res: Response, next:
     const start = startDate ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const end = endDate ?? new Date().toISOString();
 
-    const [totals, byStatus, topRestaurants, topRiders, activeUsers, refundFailed] = await Promise.all([
+    const [totals, platformRevenue, byStatus, topRestaurants, topRiders, activeUsers, refundFailed] = await Promise.all([
       query(
-        `SELECT COUNT(*) as total_orders, COALESCE(SUM(total), 0) as total_revenue
+        `SELECT COUNT(*) as total_orders, COALESCE(SUM(total), 0) as total_gmv
          FROM orders WHERE created_at BETWEEN $1 AND $2 AND status NOT IN ('pending_payment','payment_failed')`,
+        [start, end]
+      ),
+      // Platform revenue breakdown
+      query(
+        `SELECT 
+          COALESCE(SUM(platform_revenue), 0) as platform_earnings,
+          COALESCE(SUM(commission_amount), 0) as commission_total,
+          COALESCE(SUM(platform_revenue - commission_amount), 0) as delivery_revenue,
+          COALESCE(SUM(rider_payout), 0) as rider_payouts_pending,
+          COALESCE(SUM(restaurant_payout), 0) as restaurant_payouts_pending
+         FROM orders 
+         WHERE created_at BETWEEN $1 AND $2
+           AND status NOT IN ('pending_payment', 'payment_failed', 'cancelled')`,
         [start, end]
       ),
       query(
@@ -746,9 +759,16 @@ router.get('/analytics', ...adminAuth, async (req: Request, res: Response, next:
       ),
     ]);
 
+    const revenueData = platformRevenue.rows[0];
+
     res.json(successResponse({
       totalOrders: parseInt(totals.rows[0].total_orders as string, 10),
-      totalRevenue: parseFloat(totals.rows[0].total_revenue as string),
+      totalGMV: parseFloat(totals.rows[0].total_gmv as string),
+      platformRevenue: parseFloat(revenueData.platform_earnings as string),
+      commissions: parseFloat(revenueData.commission_total as string),
+      deliveryRevenue: parseFloat(revenueData.delivery_revenue as string),
+      riderPayoutsPending: parseFloat(revenueData.rider_payouts_pending as string),
+      restaurantPayoutsPending: parseFloat(revenueData.restaurant_payouts_pending as string),
       activeUsers: parseInt(activeUsers.rows[0].active_customers as string, 10),
       refundFailedCount: parseInt(refundFailed.rows[0].count as string, 10),
       ordersByStatus: byStatus.rows,
