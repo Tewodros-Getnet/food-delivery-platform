@@ -92,7 +92,7 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? RetryWidget(
-                  message: _error!,
+                  error: _error!,
                   onRetry: _load,
                 )
               : RefreshIndicator(
@@ -250,74 +250,77 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                currencyFormat.format(payout.amount),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  currencyFormat.format(payout.amount),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
+                Row(
+                  children: [
+                    Icon(statusIcon, color: statusColor, size: 16),
+                    const SizedBox(width: 4),
+                    Text(
+                      payout.status.toUpperCase(),
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Period: ${dateFormat.format(payout.periodStart)} - ${dateFormat.format(payout.periodEnd)}',
+              style: TextStyle(
+                color: Colors.grey[600],
+                fontSize: 14,
               ),
+            ),
+            if (payout.transactionReference != null) ...[
+              const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(statusIcon, color: statusColor, size: 16),
+                  Icon(Icons.receipt, color: Colors.grey[600], size: 16),
                   const SizedBox(width: 4),
                   Text(
-                    payout.status.toUpperCase(),
+                    'Ref: ${payout.transactionReference}',
                     style: TextStyle(
-                      color: statusColor,
+                      color: Colors.grey[600],
                       fontSize: 12,
-                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ],
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Period: ${dateFormat.format(payout.periodStart)} - ${dateFormat.format(payout.periodEnd)}',
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 14,
-            ),
-          ),
-          if (payout.transactionReference != null) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(Icons.receipt, color: Colors.grey[600], size: 16),
-                const SizedBox(width: 4),
-                Text(
-                  'Ref: ${payout.transactionReference}',
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 12,
+            if (payout.completedAt != null) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(Icons.check, color: Colors.grey[600], size: 16),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Completed: ${dateFormat.format(payout.completedAt!)}',
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: 12,
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ],
-          if (payout.completedAt != null) ...[
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Icon(Icons.check, color: Colors.grey[600], size: 16),
-                const SizedBox(width: 4),
-                Text(
-                  'Completed: ${dateFormat.format(payout.completedAt!)}',
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

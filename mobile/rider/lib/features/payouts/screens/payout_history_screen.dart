@@ -92,7 +92,7 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? RetryWidget(
-                  message: _error!,
+                  error: _error!,
                   onRetry: _load,
                 )
               : RefreshIndicator(
