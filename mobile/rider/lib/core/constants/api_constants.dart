@@ -23,4 +23,6 @@ class ApiConstants {
   static const String ridersProfile    = '/riders/profile';
   static const String deliveries = '/deliveries';
   static const String chat = '/chat';
+  static const String myPayouts = '/payouts/riders/my';
+  static const String myPayoutsPending = '/payouts/riders/my/pending';
 }

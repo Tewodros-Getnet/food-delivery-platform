@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import '../../../core/network/dio_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/widgets/retry_widget.dart';
+import '../../payouts/screens/payout_history_screen.dart';
 
 String _parseError(Object e) {
   if (e is DioException) {
@@ -90,6 +91,25 @@ class _RestaurantAnalyticsScreenState
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
+                      // View Payouts Button
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const PayoutHistoryScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.account_balance_wallet),
+                        label: const Text('View Payouts'),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                       _buildKpiRow(),
                       const SizedBox(height: 20),
                       _buildRevenueChart(),

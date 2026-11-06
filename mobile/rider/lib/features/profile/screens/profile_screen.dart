@@ -7,6 +7,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/widgets/theme_switcher.dart';
+import '../../payouts/screens/payout_history_screen.dart';
 
 class RiderProfileScreen extends ConsumerStatefulWidget {
   const RiderProfileScreen({super.key});
@@ -755,6 +756,26 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                       iconColor: Colors.purple,
                       title: 'Change Password',
                       onTap: _showChangePasswordSheet,
+                    ),
+                  ]),
+
+                  const SizedBox(height: 20),
+
+                  // ── Earnings & Payouts ────────────────────────────────
+                  _SectionHeader('Earnings'),
+                  const SizedBox(height: 8),
+                  _SettingsCard(children: [
+                    _SettingsTile(
+                      icon: Icons.account_balance_wallet_outlined,
+                      iconColor: Colors.green,
+                      title: 'Earnings & Payouts',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PayoutHistoryScreen(),
+                          ),
+                        );
+                      },
                     ),
                   ]),
 

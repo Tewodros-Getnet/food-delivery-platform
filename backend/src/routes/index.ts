@@ -12,6 +12,7 @@ import adminRouter from './admin';
 import searchRouter from './search';
 
 import chatRouter from './chat';
+import payoutsRouter from './payouts';
 
 const router = Router();
 
@@ -28,5 +29,6 @@ router.use('/disputes', disputesRouter);
 router.use('/admin', adminRouter);
 router.use('/search', searchRouter);
 router.use('/chat', chatRouter);
+router.use('/payouts', payoutsRouter);
 
 export default router;
