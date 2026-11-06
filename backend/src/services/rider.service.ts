@@ -4,11 +4,13 @@ import { emitDeliveryRequest, emitSearchingRider } from './socket.service';
 import { sendPushNotification } from './fcm.service';
 import { logger } from '../utils/logger';
 import { env } from '../config/env';
+import { configService } from './config.service';
 
 // Retry intervals and radius expansion when no riders found
 const RETRY_INTERVAL_MS = 1 * 60 * 1000;   // 1 minute between retries
 const MAX_RETRIES = 10;                      // 10 × 2min = 20 minutes max
-const RADIUS_STEPS_KM = [5, 8, 12];         // expand radius on each immediate attempt
+// RADIUS_STEPS_KM now computed dynamically based on configService.getRiderSearchRadius()
+// Expansion: [base, base*1.6, base*2.4] — e.g., [5, 8, 12] km if base is 5
 
 // Active no-rider retry sessions: orderId → retry state
 const retrySessionsNoRider = new Map<string, {
@@ -153,8 +155,10 @@ export async function startDispatch(orderId: string, restaurantId: string): Prom
 
   // Try expanding radius immediately before giving up
   let riders: NearbyRider[] = [];
-  let usedRadius = env.RIDER_SEARCH_RADIUS_KM;
-  for (const radius of RADIUS_STEPS_KM) {
+  const baseRadius = await configService.getRiderSearchRadius();
+  const RADIUS_STEPS_KM_DYNAMIC = [baseRadius, baseRadius * 1.6, baseRadius * 2.4];
+  let usedRadius = baseRadius;
+  for (const radius of RADIUS_STEPS_KM_DYNAMIC) {
     riders = await findNearbyRiders(restaurant.latitude, restaurant.longitude, radius, restaurantId);
     usedRadius = radius;
     logger.info('Dispatch: searching riders', {
@@ -239,8 +243,10 @@ function scheduleRetry(
     logger.info('Retrying dispatch', { orderId, retryCount: session.retryCount });
 
     // Try all radius steps again
+    const baseRadius = await configService.getRiderSearchRadius();
+    const RADIUS_STEPS_KM_RETRY = [baseRadius, baseRadius * 1.6, baseRadius * 2.4];
     let riders: NearbyRider[] = [];
-    for (const radius of RADIUS_STEPS_KM) {
+    for (const radius of RADIUS_STEPS_KM_RETRY) {
       riders = await findNearbyRiders(restaurant.latitude, restaurant.longitude, radius, session.restaurantId);
       if (riders.length > 0) break;
     }
@@ -311,8 +317,9 @@ async function sendToNextRider(
   const session = dispatchSessions.get(orderId);
   if (!session) return;
 
+  const maxDuration = await configService.getDispatchMaxDurationMinutes();
   const elapsed = (Date.now() - session.startTime) / 1000 / 60;
-  if (elapsed >= env.DISPATCH_MAX_DURATION_MINUTES) {
+  if (elapsed >= maxDuration) {
     logger.warn('Dispatch timed out — no rider accepted', { orderId });
     dispatchSessions.delete(orderId);
     return;
@@ -369,7 +376,8 @@ async function sendToNextRider(
   }
 
   const rider = session.riders[session.riderIndex];
-  const expiresAt = new Date(Date.now() + env.RIDER_TIMEOUT_SECONDS * 1000).toISOString();
+  const riderTimeout = await configService.getRiderTimeoutSeconds();
+  const expiresAt = new Date(Date.now() + riderTimeout * 1000).toISOString();
 
   emitDeliveryRequest(rider.rider_id, {
     orderId,
@@ -407,7 +415,7 @@ async function sendToNextRider(
       void persistUpsertDispatchSession(orderId, { riderIndex: s.riderIndex, riders: s.riders, restaurant: s.restaurant, customerAddress: s.customerAddress, deliveryFee: s.deliveryFee, startTime: s.startTime });
       void sendToNextRider(orderId, restaurant, customerAddress, deliveryFee);
     }
-  }, env.RIDER_TIMEOUT_SECONDS * 1000);
+  }, riderTimeout * 1000);
 }
 
 export function riderAccepted(orderId: string) {
@@ -503,6 +511,8 @@ async function persistDeleteRetrySession(orderId: string): Promise<void> {
 export async function recoverDispatchSessions(): Promise<void> {
   logger.info('Recovering dispatch sessions from DB...');
 
+  const maxDuration = await configService.getDispatchMaxDurationMinutes();
+
   // Recover dispatch sessions
   const dsResult = await query<{
     order_id: string; rider_index: number; riders: NearbyRider[];
@@ -516,7 +526,7 @@ export async function recoverDispatchSessions(): Promise<void> {
 
   for (const row of dsResult.rows) {
     const elapsed = (Date.now() - row.start_time) / 1000 / 60;
-    if (elapsed >= env.DISPATCH_MAX_DURATION_MINUTES) {
+    if (elapsed >= maxDuration) {
       logger.warn('Stale dispatch session on startup — cancelling order', { orderId: row.order_id });
       await persistDeleteDispatchSession(row.order_id);
       const { cancelOrderNoRider } = await import('./order.service');

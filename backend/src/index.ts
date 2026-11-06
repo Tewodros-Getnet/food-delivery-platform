@@ -8,6 +8,7 @@ import { logger } from './utils/logger';
 import { startPaymentExpiryJob, startAcceptanceTimeoutJob, startOperatingHoursJob, startTokenCleanupJob, startStuckOrderAlertJob } from './services/scheduler.service';
 import { initSocketServer } from './services/socket.service';
 import { recoverDispatchSessions } from './services/rider.service';
+import { configService } from './services/config.service';
 
 const server = http.createServer(app);
 
@@ -25,6 +26,9 @@ async function start() {
     logger.error('Failed to connect to database', { error: String(err) });
     process.exit(1);
   }
+
+  // Initialize config service to load platform settings from database
+  await configService.initialize();
 
   await recoverDispatchSessions();
 

@@ -6,6 +6,7 @@ import { env } from '../config/env';
 import * as chapaService from './chapa.service';
 import { sendPushNotification } from './fcm.service';
 import { logger } from '../utils/logger';
+import { configService } from './config.service';
 
 export interface CreateOrderInput {
   customerId: string;
@@ -21,10 +22,7 @@ export interface CartItemWithModifiers extends CartItem {
 
 // ── Helper: read acceptance timeout from platform_config ─────────────────────
 export async function getAcceptanceTimeoutSeconds(): Promise<number> {
-  const result = await query<{ value: string }>(
-    "SELECT value FROM platform_config WHERE key = 'order_acceptance_timeout_seconds'"
-  );
-  return parseInt(result.rows[0]?.value ?? '180', 10);
+  return configService.getOrderAcceptanceTimeoutSeconds();
 }
 
 export async function createOrder(input: CreateOrderInput): Promise<{ order: Order; paymentUrl: string }> {
@@ -57,9 +55,11 @@ export async function createOrder(input: CreateOrderInput): Promise<{ order: Ord
       throw err;
     }
 
-    const [rResult, aResult] = await Promise.all([
+    const [rResult, aResult, baseFee, ratePerKm] = await Promise.all([
       client.query('SELECT latitude, longitude, is_open, minimum_order_value FROM restaurants WHERE id = $1', [input.restaurantId]),
       client.query('SELECT latitude, longitude FROM addresses WHERE id = $1', [input.deliveryAddressId]),
+      configService.getDeliveryBaseFee(),
+      configService.getDeliveryRatePerKm(),
     ]);
 
     const r = rResult.rows[0] as { latitude: number; longitude: number; is_open: boolean; minimum_order_value: number | null };
@@ -73,7 +73,7 @@ export async function createOrder(input: CreateOrderInput): Promise<{ order: Ord
 
     const delivery_fee = calculateDeliveryFee(
       r.latitude, r.longitude, a.latitude, a.longitude,
-      env.DELIVERY_BASE_FEE, env.DELIVERY_RATE_PER_KM
+      baseFee, ratePerKm
     );
 
     const menuMap = new Map(menuResult.rows.map((m: { id: string; price: number; name: string; image_url: string }) => [m.id, m]));

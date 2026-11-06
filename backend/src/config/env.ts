@@ -16,6 +16,8 @@ export const env = {
   FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID || '',
   FIREBASE_PRIVATE_KEY: process.env.FIREBASE_PRIVATE_KEY || '',
   FIREBASE_CLIENT_EMAIL: process.env.FIREBASE_CLIENT_EMAIL || '',
+  // Platform configuration fallbacks — actual values loaded from database (platform_config table)
+  // See ConfigService for dynamic configuration management
   RIDER_SEARCH_RADIUS_KM: parseFloat(process.env.RIDER_SEARCH_RADIUS_KM || '5'),
   RIDER_TIMEOUT_SECONDS: parseInt(process.env.RIDER_TIMEOUT_SECONDS || '60', 10),
   DISPATCH_MAX_DURATION_MINUTES: parseInt(process.env.DISPATCH_MAX_DURATION_MINUTES || '10', 10),

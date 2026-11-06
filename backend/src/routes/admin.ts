@@ -9,6 +9,7 @@ import {
   rejectRestaurantHandler,
   suspendRestaurantHandler,
 } from '../controllers/restaurant.controller';
+import { configService } from '../services/config.service';
 
 const router = Router();
 
@@ -576,7 +577,19 @@ router.put('/config/:key', ...adminAuth, async (req: Request, res: Response, nex
        RETURNING *`,
       [req.params.key, String(value)]
     );
+    
+    // Reload config cache so changes take effect immediately
+    await configService.reloadConfig();
+    
     res.json(successResponse(result.rows[0]));
+  } catch (err) { next(err); }
+});
+
+// POST /admin/config/reload — manual cache refresh endpoint
+router.post('/config/reload', ...adminAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    await configService.reloadConfig();
+    res.json(successResponse({ message: 'Config cache reloaded successfully' }));
   } catch (err) { next(err); }
 });
 
