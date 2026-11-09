@@ -246,6 +246,11 @@ export function startFeaturedExpiryJob() {
       if (result.rowCount && result.rowCount > 0) {
         logger.info('Expired featured placements cleared', { count: result.rowCount });
       }
+
+      // Refresh materialized views after expiring featured placements
+      await query('REFRESH MATERIALIZED VIEW CONCURRENTLY daily_revenue_stats');
+      await query('REFRESH MATERIALIZED VIEW CONCURRENTLY monthly_revenue_stats');
+      logger.info('Materialized views refreshed');
     } catch (err) {
       logger.error('Featured expiry job failed', { error: String(err) });
     }
