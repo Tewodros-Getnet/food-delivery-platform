@@ -230,3 +230,24 @@ export function startStuckOrderAlertJob() {
     }
   });
 }
+
+// ── Featured expiry job ───────────────────────────────────────────────────────
+// Runs daily at midnight — clears featured_until for restaurants where the
+// featured placement has expired (featured_until < NOW()).
+export function startFeaturedExpiryJob() {
+  cron.schedule('0 0 * * *', async () => {
+    try {
+      const result = await query(
+        `UPDATE restaurants
+         SET featured_until = NULL, updated_at = NOW()
+         WHERE featured_until < NOW() AND featured_until IS NOT NULL
+         RETURNING id`
+      );
+      if (result.rowCount && result.rowCount > 0) {
+        logger.info('Expired featured placements cleared', { count: result.rowCount });
+      }
+    } catch (err) {
+      logger.error('Featured expiry job failed', { error: String(err) });
+    }
+  });
+}

@@ -281,6 +281,13 @@ export async function handleWebhook(payload: string, signature: string): Promise
   const data = JSON.parse(payload) as { tx_ref: string; status: string; amount: number };
   const { tx_ref, status } = data;
 
+  // Check if this is a featured purchase payment (tx_ref starts with 'featured-')
+  if (tx_ref.startsWith('featured-')) {
+    const { processFeaturedPayment } = await import('./featured.service');
+    await processFeaturedPayment(tx_ref, status === 'success' ? 'success' : 'failed');
+    return;
+  }
+
   const existing = await query(
     'SELECT id, status, customer_id FROM orders WHERE payment_reference = $1',
     [tx_ref]

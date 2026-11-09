@@ -1,0 +1,128 @@
+import { query } from '../config/database';
+import { logger } from '../utils/logger';
+
+export interface FeaturedPricingTier {
+  id: string;
+  duration_days: number;
+  price_etb: number;
+  is_active: boolean;
+  created_at: Date;
+}
+
+export interface FeaturedPurchase {
+  id: string;
+  restaurant_id: string;
+  pricing_id: string;
+  purchase_date: Date;
+  expires_at: Date;
+  payment_reference: string;
+  payment_status: 'pending' | 'paid' | 'failed';
+  amount_paid: number;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export async function getFeaturedPricingTiers(): Promise<FeaturedPricingTier[]> {
+  const result = await query<FeaturedPricingTier>(
+    'SELECT * FROM featured_pricing WHERE is_active = true ORDER BY duration_days ASC'
+  );
+  return result.rows;
+}
+
+export async function createFeaturedPurchase(
+  restaurantId: string,
+  pricingId: string,
+  paymentRef: string,
+  amount: number
+): Promise<FeaturedPurchase> {
+  // Get the pricing tier to calculate expires_at
+  const pricingResult = await query<FeaturedPricingTier>(
+    'SELECT * FROM featured_pricing WHERE id = $1 AND is_active = true',
+    [pricingId]
+  );
+
+  if (!pricingResult.rows[0]) {
+    const err = new Error('Invalid pricing tier') as Error & { statusCode: number };
+    err.statusCode = 422;
+    throw err;
+  }
+
+  const pricing = pricingResult.rows[0];
+  const expiresAt = new Date(Date.now() + pricing.duration_days * 24 * 60 * 60 * 1000);
+
+  const result = await query<FeaturedPurchase>(
+    `INSERT INTO featured_purchases 
+      (restaurant_id, pricing_id, expires_at, payment_reference, payment_status, amount_paid)
+     VALUES ($1, $2, $3, $4, 'pending', $5)
+     RETURNING *`,
+    [restaurantId, pricingId, expiresAt, paymentRef, amount]
+  );
+
+  return result.rows[0];
+}
+
+export async function processFeaturedPayment(
+  paymentRef: string,
+  status: 'success' | 'failed'
+): Promise<void> {
+  const purchaseResult = await query<FeaturedPurchase>(
+    'SELECT * FROM featured_purchases WHERE payment_reference = $1',
+    [paymentRef]
+  );
+
+  if (!purchaseResult.rows[0]) {
+    logger.warn('Featured purchase not found for payment reference', { paymentRef });
+    return;
+  }
+
+  const purchase = purchaseResult.rows[0];
+
+  if (status === 'success') {
+    // Update purchase status to paid
+    await query(
+      `UPDATE featured_purchases 
+       SET payment_status = 'paid', updated_at = NOW()
+       WHERE payment_reference = $1`,
+      [paymentRef]
+    );
+
+    // Update restaurant featured_until to the calculated expires_at
+    await query(
+      `UPDATE restaurants 
+       SET featured_until = $1, updated_at = NOW()
+       WHERE id = $2`,
+      [purchase.expires_at, purchase.restaurant_id]
+    );
+
+    logger.info('Featured purchase payment successful', {
+      restaurantId: purchase.restaurant_id,
+      paymentRef,
+      expiresAt: purchase.expires_at,
+    });
+  } else {
+    // Update purchase status to failed
+    await query(
+      `UPDATE featured_purchases 
+       SET payment_status = 'failed', updated_at = NOW()
+       WHERE payment_reference = $1`,
+      [paymentRef]
+    );
+
+    logger.info('Featured purchase payment failed', {
+      restaurantId: purchase.restaurant_id,
+      paymentRef,
+    });
+  }
+}
+
+export async function getPurchaseHistory(restaurantId: string): Promise<FeaturedPurchase[]> {
+  const result = await query<FeaturedPurchase>(
+    `SELECT fp.*, fpr.duration_days, fpr.price_etb
+     FROM featured_purchases fp
+     JOIN featured_pricing fpr ON fpr.id = fp.pricing_id
+     WHERE fp.restaurant_id = $1
+     ORDER BY fp.created_at DESC`,
+    [restaurantId]
+  );
+  return result.rows;
+}
