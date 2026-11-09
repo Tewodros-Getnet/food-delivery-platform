@@ -42,6 +42,7 @@ class DeepLinkService {
     
     try {
       // Expected format: fooddelivery://restaurant/reset-password?token=xyz
+      // or tana://payment-success or tana://payment-failed
       if (uri.scheme == 'fooddelivery' && uri.host == 'restaurant') {
         final path = uri.path;
         final queryParams = uri.queryParameters;
@@ -51,6 +52,33 @@ class DeepLinkService {
           if (token != null && token.isNotEmpty && context.mounted) {
             // Navigate to reset password screen
             GoRouter.of(context).go('/reset-password?token=$token');
+          }
+        }
+      } else if (uri.scheme == 'tana') {
+        // Handle Chapa payment redirects
+        if (uri.host == 'payment-success') {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Payment successful! Your restaurant is now featured.'),
+                backgroundColor: Colors.green,
+                duration: Duration(seconds: 4),
+              ),
+            );
+            // Navigate to featured history to see the purchase
+            GoRouter.of(context).go('/featured-history');
+          }
+        } else if (uri.host == 'payment-failed') {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Payment failed. Please try again.'),
+                backgroundColor: Colors.red,
+                duration: Duration(seconds: 4),
+              ),
+            );
+            // Navigate back to featured purchase screen
+            GoRouter.of(context).go('/featured-purchase');
           }
         }
       }

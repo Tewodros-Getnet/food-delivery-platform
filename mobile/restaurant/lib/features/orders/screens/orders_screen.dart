@@ -905,6 +905,14 @@ class _RestaurantDrawer extends ConsumerWidget {
                     context.push('/images');
                   },
                 ),
+                _DrawerItem(
+                  icon: Icons.star_rounded,
+                  label: 'Get Featured',
+                  onTap: () {
+                    Navigator.pop(context);
+                    context.push('/featured-purchase');
+                  },
+                ),
 
                 const SizedBox(height: 4),
                 const Divider(indent: 16, endIndent: 16, height: 16),
