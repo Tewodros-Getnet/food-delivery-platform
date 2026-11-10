@@ -42,7 +42,7 @@ export default function FeaturedPlacementsPage() {
     const now = new Date();
     const expiresAt = new Date(p.expires_at);
     if (activeTab === 'active') return expiresAt > now && p.payment_status === 'paid';
-    if (activeTab === 'expired') return expiresAt < now || p.payment_status !== 'paid';
+    if (activeTab === 'expired') return expiresAt < now || p.payment_status === 'failed';
     return true;
   });
 
@@ -74,7 +74,7 @@ export default function FeaturedPlacementsPage() {
         {[
           { key: 'all', label: 'All', count: purchases.length },
           { key: 'active', label: 'Active', count: purchases.filter(p => new Date(p.expires_at) > new Date() && p.payment_status === 'paid').length },
-          { key: 'expired', label: 'Expired', count: purchases.filter(p => new Date(p.expires_at) < new Date() || p.payment_status !== 'paid').length },
+          { key: 'expired', label: 'Expired', count: purchases.filter(p => new Date(p.expires_at) < new Date() || p.payment_status === 'failed').length },
         ].map((tab) => (
           <button
             key={tab.key}

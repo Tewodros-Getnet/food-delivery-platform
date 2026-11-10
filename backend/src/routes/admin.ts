@@ -861,6 +861,7 @@ router.get('/analytics/export', ...adminAuth, async (req: Request, res: Response
 
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
+    res.setHeader('Content-Length', Buffer.byteLength(csv, 'utf8').toString());
     res.send(csv);
   } catch (err) { next(err); }
 });

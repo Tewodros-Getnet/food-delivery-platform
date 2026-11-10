@@ -246,13 +246,23 @@ export function startFeaturedExpiryJob() {
       if (result.rowCount && result.rowCount > 0) {
         logger.info('Expired featured placements cleared', { count: result.rowCount });
       }
-
-      // Refresh materialized views after expiring featured placements
-      await query('REFRESH MATERIALIZED VIEW CONCURRENTLY daily_revenue_stats');
-      await query('REFRESH MATERIALIZED VIEW CONCURRENTLY monthly_revenue_stats');
-      logger.info('Materialized views refreshed');
     } catch (err) {
       logger.error('Featured expiry job failed', { error: String(err) });
+    }
+  });
+}
+
+// ── Analytics view refresh job ────────────────────────────────────────────────
+// Runs daily at 2 AM — refreshes materialized views for analytics dashboard.
+// Separate from expiry job to avoid blocking and run during off-peak hours.
+export function startAnalyticsRefreshJob() {
+  cron.schedule('0 2 * * *', async () => {
+    try {
+      await query('REFRESH MATERIALIZED VIEW CONCURRENTLY daily_revenue_stats');
+      await query('REFRESH MATERIALIZED VIEW CONCURRENTLY monthly_revenue_stats');
+      logger.info('Analytics materialized views refreshed');
+    } catch (err) {
+      logger.error('Analytics refresh job failed', { error: String(err) });
     }
   });
 }

@@ -648,7 +648,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="pt-2 border-t border-gray-100">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-900 font-semibold">Total Platform Revenue</span>
+                      <span className="text-gray-900 font-semibold">Total Revenue (All Sources)</span>
                       <span className="font-bold text-green-600">
                         ETB {(analytics.platformRevenue + analytics.featuredRevenue).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>

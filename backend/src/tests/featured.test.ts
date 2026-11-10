@@ -48,7 +48,7 @@ describe('Featured Payment System', () => {
   });
 
   describe('createFeaturedPurchase', () => {
-    it('should create a pending purchase record', async () => {
+    it('should create a pending purchase record with null expires_at', async () => {
       const tiers = await getFeaturedPricingTiers();
       testPricingId = tiers[0].id; // 7-day tier
       
@@ -65,7 +65,8 @@ describe('Featured Payment System', () => {
       expect(purchase.payment_reference).toBe(paymentRef);
       expect(purchase.payment_status).toBe('pending');
       expect(parseFloat(purchase.amount_paid as unknown as string)).toBe(500.00);
-      expect(purchase.expires_at).toBeInstanceOf(Date);
+      // expires_at is NULL until payment succeeds
+      expect(purchase.expires_at).toBeNull();
     });
 
     it('should reject invalid pricing tier', async () => {
@@ -81,22 +82,24 @@ describe('Featured Payment System', () => {
   });
 
   describe('processFeaturedPayment', () => {
-    it('should update featured_until on successful webhook', async () => {
+    it('should set expires_at and update featured_until on successful webhook', async () => {
       const tiers = await getFeaturedPricingTiers();
       const paymentRef = 'featured-test-ref-success';
       
-      // Create pending purchase
+      // Create pending purchase (expires_at will be NULL)
       await createFeaturedPurchase(testRestaurantId, tiers[0].id, paymentRef, 500.00);
 
-      // Process successful payment
+      // Process successful payment (expires_at calculated from NOW + duration_days)
       await processFeaturedPayment(paymentRef, 'success');
 
-      // Check purchase status updated
+      // Check purchase status updated and expires_at now set
       const purchaseResult = await query(
-        'SELECT payment_status FROM featured_purchases WHERE payment_reference = $1',
+        'SELECT payment_status, expires_at FROM featured_purchases WHERE payment_reference = $1',
         [paymentRef]
       );
       expect(purchaseResult.rows[0].payment_status).toBe('paid');
+      expect(purchaseResult.rows[0].expires_at).not.toBeNull();
+      expect(new Date(purchaseResult.rows[0].expires_at)).toBeInstanceOf(Date);
 
       // Check restaurant featured_until updated
       const restaurantResult = await query(
@@ -105,6 +108,9 @@ describe('Featured Payment System', () => {
       );
       expect(restaurantResult.rows[0].featured_until).not.toBeNull();
       expect(new Date(restaurantResult.rows[0].featured_until)).toBeInstanceOf(Date);
+      
+      // Verify featured_until matches purchase expires_at
+      expect(restaurantResult.rows[0].featured_until).toEqual(purchaseResult.rows[0].expires_at);
     });
 
     it('should not update featured_until on failed webhook', async () => {

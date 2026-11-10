@@ -25,6 +25,15 @@ class _FeaturedHistoryScreenState
     _load();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Refresh status when returning to this screen (e.g., after payment)
+    if (!_loading && _purchases != null) {
+      _load();
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;

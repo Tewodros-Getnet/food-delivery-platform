@@ -35,7 +35,7 @@ export async function createFeaturedPurchase(
   paymentRef: string,
   amount: number
 ): Promise<FeaturedPurchase> {
-  // Get the pricing tier to calculate expires_at
+  // Validate pricing tier exists
   const pricingResult = await query<FeaturedPricingTier>(
     'SELECT * FROM featured_pricing WHERE id = $1 AND is_active = true',
     [pricingId]
@@ -47,15 +47,13 @@ export async function createFeaturedPurchase(
     throw err;
   }
 
-  const pricing = pricingResult.rows[0];
-  const expiresAt = new Date(Date.now() + pricing.duration_days * 24 * 60 * 60 * 1000);
-
+  // Create purchase record without expires_at — will be set when payment succeeds
   const result = await query<FeaturedPurchase>(
     `INSERT INTO featured_purchases 
-      (restaurant_id, pricing_id, expires_at, payment_reference, payment_status, amount_paid)
-     VALUES ($1, $2, $3, $4, 'pending', $5)
+      (restaurant_id, pricing_id, payment_reference, payment_status, amount_paid)
+     VALUES ($1, $2, $3, 'pending', $4)
      RETURNING *`,
-    [restaurantId, pricingId, expiresAt, paymentRef, amount]
+    [restaurantId, pricingId, paymentRef, amount]
   );
 
   return result.rows[0];
@@ -65,8 +63,11 @@ export async function processFeaturedPayment(
   paymentRef: string,
   status: 'success' | 'failed'
 ): Promise<void> {
-  const purchaseResult = await query<FeaturedPurchase>(
-    'SELECT * FROM featured_purchases WHERE payment_reference = $1',
+  const purchaseResult = await query<FeaturedPurchase & { duration_days: number }>(
+    `SELECT fp.*, fpr.duration_days
+     FROM featured_purchases fp
+     JOIN featured_pricing fpr ON fpr.id = fp.pricing_id
+     WHERE fp.payment_reference = $1`,
     [paymentRef]
   );
 
@@ -78,12 +79,15 @@ export async function processFeaturedPayment(
   const purchase = purchaseResult.rows[0];
 
   if (status === 'success') {
-    // Update purchase status to paid
+    // Calculate expires_at from NOW (payment success time) + duration_days
+    const expiresAt = new Date(Date.now() + purchase.duration_days * 24 * 60 * 60 * 1000);
+
+    // Update purchase status to paid and set expires_at
     await query(
       `UPDATE featured_purchases 
-       SET payment_status = 'paid', updated_at = NOW()
-       WHERE payment_reference = $1`,
-      [paymentRef]
+       SET payment_status = 'paid', expires_at = $1, updated_at = NOW()
+       WHERE payment_reference = $2`,
+      [expiresAt, paymentRef]
     );
 
     // Update restaurant featured_until to the calculated expires_at
@@ -91,13 +95,13 @@ export async function processFeaturedPayment(
       `UPDATE restaurants 
        SET featured_until = $1, updated_at = NOW()
        WHERE id = $2`,
-      [purchase.expires_at, purchase.restaurant_id]
+      [expiresAt, purchase.restaurant_id]
     );
 
     logger.info('Featured purchase payment successful', {
       restaurantId: purchase.restaurant_id,
       paymentRef,
-      expiresAt: purchase.expires_at,
+      expiresAt,
     });
   } else {
     // Update purchase status to failed

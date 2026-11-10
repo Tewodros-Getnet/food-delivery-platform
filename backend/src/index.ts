@@ -5,7 +5,7 @@ import app from './app';
 import { env } from './config/env';
 import { pool } from './config/database';
 import { logger } from './utils/logger';
-import { startPaymentExpiryJob, startAcceptanceTimeoutJob, startOperatingHoursJob, startTokenCleanupJob, startStuckOrderAlertJob, startFeaturedExpiryJob } from './services/scheduler.service';
+import { startPaymentExpiryJob, startAcceptanceTimeoutJob, startOperatingHoursJob, startTokenCleanupJob, startStuckOrderAlertJob, startFeaturedExpiryJob, startAnalyticsRefreshJob } from './services/scheduler.service';
 import { initSocketServer } from './services/socket.service';
 import { recoverDispatchSessions } from './services/rider.service';
 import { configService } from './services/config.service';
@@ -40,6 +40,7 @@ async function start() {
     startTokenCleanupJob();
     startStuckOrderAlertJob();
     startFeaturedExpiryJob();
+    startAnalyticsRefreshJob();
   });
 }
 

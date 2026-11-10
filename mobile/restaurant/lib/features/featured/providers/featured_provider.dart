@@ -16,7 +16,7 @@ class FeaturedService {
 
   Future<List<FeaturedPricing>> fetchPricingTiers() async {
     try {
-      final res = await _dioClient.dio.get('/featured-pricing');
+      final res = await _dioClient.dio.get('/restaurants/featured/pricing');
       final data = res.data['data'] as List<dynamic>;
       return data.map((json) => FeaturedPricing.fromJson(json as Map<String, dynamic>)).toList();
     } catch (e) {
@@ -27,7 +27,7 @@ class FeaturedService {
   Future<String> purchaseFeaturedPlacement(String pricingId) async {
     try {
       final res = await _dioClient.dio.post(
-        '/featured-purchases',
+        '/restaurants/my/featured/purchase',
         data: {'pricing_id': pricingId},
       );
       final data = res.data['data'] as Map<String, dynamic>;
@@ -39,7 +39,7 @@ class FeaturedService {
 
   Future<List<FeaturedPurchase>> fetchPurchaseHistory() async {
     try {
-      final res = await _dioClient.dio.get('/featured-purchases/my');
+      final res = await _dioClient.dio.get('/restaurants/my/featured/history');
       final data = res.data['data'] as List<dynamic>;
       return data.map((json) => FeaturedPurchase.fromJson(json as Map<String, dynamic>)).toList();
     } catch (e) {
