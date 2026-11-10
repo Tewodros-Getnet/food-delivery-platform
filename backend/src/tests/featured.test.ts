@@ -178,4 +178,112 @@ describe('Featured Payment System', () => {
       expect(restaurantResult.rows[0].featured_until).toBeNull();
     });
   });
+
+  describe('Admin analytics with featured revenue', () => {
+    it('should include featured revenue in analytics query', async () => {
+      const now = new Date();
+      const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      const end = now.toISOString();
+
+      // Query featured revenue as admin analytics does
+      const result = await query(
+        `SELECT COALESCE(SUM(amount_paid), 0) as featured_total
+         FROM featured_purchases
+         WHERE payment_status = 'paid'
+           AND purchase_date BETWEEN $1 AND $2`,
+        [start, end]
+      );
+
+      expect(result.rows[0]).toHaveProperty('featured_total');
+      expect(parseFloat(result.rows[0].featured_total as string)).toBeGreaterThanOrEqual(0);
+    });
+
+    it('should return top performers with featured status', async () => {
+      const now = new Date();
+      const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      const end = now.toISOString();
+
+      // Query top performers as admin analytics does
+      const result = await query(
+        `SELECT r.id, r.name, COUNT(o.id) as order_count,
+                COALESCE(SUM(o.total), 0) as revenue,
+                (r.featured_until > NOW()) as is_featured
+         FROM restaurants r
+         LEFT JOIN orders o ON o.restaurant_id = r.id
+           AND o.created_at BETWEEN $1 AND $2
+           AND o.status NOT IN ('pending_payment', 'payment_failed', 'cancelled')
+         GROUP BY r.id, r.name, r.featured_until
+         ORDER BY order_count DESC
+         LIMIT 10`,
+        [start, end]
+      );
+
+      expect(Array.isArray(result.rows)).toBe(true);
+      result.rows.forEach(row => {
+        expect(row).toHaveProperty('id');
+        expect(row).toHaveProperty('name');
+        expect(row).toHaveProperty('order_count');
+        expect(row).toHaveProperty('revenue');
+        expect(row).toHaveProperty('is_featured');
+        expect(typeof row.is_featured).toBe('boolean');
+      });
+    });
+  });
+
+  describe('Admin featured purchases list', () => {
+    it('should return all featured purchases with restaurant details', async () => {
+      const result = await query(
+        `SELECT fp.id, fp.restaurant_id, fp.purchase_date, fp.expires_at,
+                fp.payment_status, fp.amount_paid, fp.payment_reference,
+                r.name as restaurant_name,
+                u.email as owner_email,
+                fpr.duration_days as pricing_duration
+         FROM featured_purchases fp
+         JOIN restaurants r ON r.id = fp.restaurant_id
+         JOIN users u ON u.id = r.owner_id
+         JOIN featured_pricing fpr ON fpr.id = fp.pricing_id
+         WHERE fp.restaurant_id = $1
+         ORDER BY fp.purchase_date DESC`,
+        [testRestaurantId]
+      );
+
+      expect(Array.isArray(result.rows)).toBe(true);
+      result.rows.forEach(row => {
+        expect(row).toHaveProperty('restaurant_name');
+        expect(row).toHaveProperty('owner_email');
+        expect(row).toHaveProperty('pricing_duration');
+        expect(row).toHaveProperty('payment_status');
+      });
+    });
+  });
+
+  describe('CSV export data format', () => {
+    it('should query daily_revenue_stats with correct columns', async () => {
+      const start = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const end = new Date().toISOString().split('T')[0];
+
+      // This query must succeed after migration 025
+      const result = await query(
+        `SELECT stat_date, total_orders, gmv, platform_revenue, commission_revenue,
+                delivery_revenue, featured_revenue, active_restaurants, active_customers
+         FROM daily_revenue_stats
+         WHERE stat_date BETWEEN $1 AND $2
+         ORDER BY stat_date ASC`,
+        [start, end]
+      );
+
+      expect(Array.isArray(result.rows)).toBe(true);
+      result.rows.forEach(row => {
+        expect(row).toHaveProperty('stat_date');
+        expect(row).toHaveProperty('total_orders');
+        expect(row).toHaveProperty('gmv');
+        expect(row).toHaveProperty('platform_revenue');
+        expect(row).toHaveProperty('commission_revenue');
+        expect(row).toHaveProperty('delivery_revenue');
+        expect(row).toHaveProperty('featured_revenue');
+        expect(row).toHaveProperty('active_restaurants');
+        expect(row).toHaveProperty('active_customers');
+      });
+    });
+  });
 });

@@ -832,18 +832,28 @@ router.get('/analytics/export', ...adminAuth, async (req: Request, res: Response
       [start, end]
     );
 
-    // Build CSV
+    // Build CSV with proper escaping
+    const escapeCSV = (value: unknown): string => {
+      if (value === null || value === undefined) return '';
+      const str = String(value);
+      // Quote strings that contain commas, quotes, or newlines
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
     const headers = ['Date', 'Orders', 'GMV', 'Platform Revenue', 'Commission', 'Delivery', 'Featured', 'Active Restaurants', 'Active Customers'];
     const rows = result.rows.map((row: Record<string, unknown>) => [
-      new Date(row.stat_date as Date).toISOString().split('T')[0],
-      row.total_orders,
-      parseFloat(row.gmv as string).toFixed(2),
-      parseFloat(row.platform_revenue as string).toFixed(2),
-      parseFloat(row.commission_revenue as string).toFixed(2),
-      parseFloat(row.delivery_revenue as string).toFixed(2),
-      parseFloat(row.featured_revenue as string).toFixed(2),
-      row.active_restaurants,
-      row.active_customers,
+      escapeCSV(new Date(row.stat_date as Date).toISOString().split('T')[0]),
+      escapeCSV(row.total_orders ?? 0),
+      escapeCSV(parseFloat((row.gmv as string) ?? '0').toFixed(2)),
+      escapeCSV(parseFloat((row.platform_revenue as string) ?? '0').toFixed(2)),
+      escapeCSV(parseFloat((row.commission_revenue as string) ?? '0').toFixed(2)),
+      escapeCSV(parseFloat((row.delivery_revenue as string) ?? '0').toFixed(2)),
+      escapeCSV(parseFloat((row.featured_revenue as string) ?? '0').toFixed(2)),
+      escapeCSV(row.active_restaurants ?? 0),
+      escapeCSV(row.active_customers ?? 0),
     ]);
 
     const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');

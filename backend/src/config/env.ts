@@ -31,4 +31,6 @@ export const env = {
   SENDLIB_API_KEY: process.env.SENDLIB_API_KEY || '',
   SENDLIB_FROM_EMAIL: process.env.SENDLIB_FROM_EMAIL || '',
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
+  ADMIN_URL: process.env.ADMIN_URL || 'http://localhost:3001',
+  API_BASE_URL: process.env.API_BASE_URL || 'http://localhost:3000',
 };

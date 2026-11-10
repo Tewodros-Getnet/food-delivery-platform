@@ -32,6 +32,10 @@ GROUP BY DATE(o.created_at);
 CREATE INDEX IF NOT EXISTS idx_daily_revenue_stats_date 
   ON daily_revenue_stats (stat_date);
 
+-- UNIQUE index required for CONCURRENT refresh
+CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_revenue_stats_date_unique
+  ON daily_revenue_stats (stat_date);
+
 -- Monthly revenue stats materialized view
 CREATE MATERIALIZED VIEW IF NOT EXISTS monthly_revenue_stats AS
 SELECT
@@ -60,6 +64,10 @@ GROUP BY DATE_TRUNC('month', o.created_at);
 
 -- Index on stat_month for efficient month range queries
 CREATE INDEX IF NOT EXISTS idx_monthly_revenue_stats_month 
+  ON monthly_revenue_stats (stat_month);
+
+-- UNIQUE index required for CONCURRENT refresh
+CREATE UNIQUE INDEX IF NOT EXISTS idx_monthly_revenue_stats_month_unique
   ON monthly_revenue_stats (stat_month);
 
 -- Function to refresh both materialized views

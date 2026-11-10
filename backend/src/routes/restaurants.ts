@@ -337,8 +337,8 @@ router.post('/my/featured/purchase', authenticate, authorize('restaurant'), asyn
       txRef,
       email: user.email,
       firstName: user.display_name || 'Restaurant Owner',
-      callbackUrl: `http://localhost:${env.PORT}/webhooks/chapa`,
-      returnUrl: `http://localhost:3001/dashboard/restaurants`,
+      callbackUrl: `${env.API_BASE_URL}/webhooks/chapa`,
+      returnUrl: `tana://payment-success`,
     });
 
     res.json(successResponse({ 
