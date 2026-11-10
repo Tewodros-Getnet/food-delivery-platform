@@ -125,11 +125,10 @@ class _PurchaseCard extends StatelessWidget {
     String statusLabel;
 
     switch (purchase.paymentStatus.toLowerCase()) {
-      case 'success':
-      case 'completed':
+      case 'paid':
         statusColor = Colors.green;
         statusIcon = Icons.check_circle;
-        statusLabel = 'Success';
+        statusLabel = 'Paid';
         break;
       case 'pending':
         statusColor = Colors.orange;
@@ -147,7 +146,10 @@ class _PurchaseCard extends StatelessWidget {
         statusLabel = purchase.paymentStatus;
     }
 
-    final durationDays = purchase.expiresAt.difference(purchase.purchaseDate).inDays;
+    // Fix 6: Handle null expires_at for pending purchases
+    final durationDays = purchase.expiresAt != null 
+      ? purchase.expiresAt!.difference(purchase.purchaseDate).inDays
+      : 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -213,7 +215,7 @@ class _PurchaseCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$durationDays Days Featured',
+                      durationDays > 0 ? '$durationDays Days Featured' : 'Featured Placement',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -241,9 +243,8 @@ class _PurchaseCard extends StatelessWidget {
             ],
           ),
 
-          // Expires date (only for successful purchases)
-          if (purchase.paymentStatus.toLowerCase() == 'success' ||
-              purchase.paymentStatus.toLowerCase() == 'completed') ...[
+          // Fix 6: Conditional rendering based on status
+          if (purchase.paymentStatus.toLowerCase() == 'paid' && purchase.expiresAt != null) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(10),
@@ -260,7 +261,59 @@ class _PurchaseCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Expires on ${dateFormat.format(purchase.expiresAt)}',
+                    'Expires on ${dateFormat.format(purchase.expiresAt!)}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (purchase.paymentStatus.toLowerCase() == 'pending') ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.hourglass_empty,
+                    size: 16,
+                    color: Colors.orange,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Awaiting payment confirmation',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (purchase.paymentStatus.toLowerCase() == 'failed') ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.cancel,
+                    size: 16,
+                    color: Colors.red,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Payment failed',
                     style: TextStyle(
                       fontSize: 12,
                       color: cs.onSurface.withValues(alpha: 0.7),

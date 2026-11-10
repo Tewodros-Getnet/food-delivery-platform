@@ -822,15 +822,53 @@ router.get('/analytics/export', ...adminAuth, async (req: Request, res: Response
     const { startDate, endDate } = req.query as { startDate?: string; endDate?: string };
     const start = startDate ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const end = endDate ?? new Date().toISOString().split('T')[0];
+    
+    const today = new Date().toISOString().split('T')[0];
+    const includesToday = end >= today;
 
-    const result = await query(
-      `SELECT stat_date, total_orders, gmv, platform_revenue, commission_revenue,
-              delivery_revenue, featured_revenue, active_restaurants, active_customers
-       FROM daily_revenue_stats
-       WHERE stat_date BETWEEN $1 AND $2
-       ORDER BY stat_date ASC`,
-      [start, end]
-    );
+    // Fix 3: If querying today's date, get live data instead of materialized view
+    let result;
+    if (includesToday) {
+      // Use live query for the entire range to maintain consistency
+      result = await query(
+        `SELECT
+          DATE(o.created_at) AS stat_date,
+          COUNT(o.id) AS total_orders,
+          COALESCE(SUM(o.total), 0) AS gmv,
+          COALESCE(SUM(o.platform_revenue), 0) AS platform_revenue,
+          COALESCE(SUM(o.commission_amount), 0) AS commission_revenue,
+          COALESCE(SUM(o.platform_revenue - o.commission_amount), 0) AS delivery_revenue,
+          COALESCE(
+            (SELECT SUM(fp.amount_paid) 
+             FROM featured_purchases fp 
+             WHERE fp.payment_status = 'paid' 
+               AND DATE(fp.purchase_date) = DATE(o.created_at)
+            ), 0
+          ) AS featured_revenue,
+          (SELECT COUNT(DISTINCT r.id) 
+           FROM restaurants r 
+           WHERE r.status = 'approved' 
+             AND r.created_at <= DATE(o.created_at) + INTERVAL '1 day'
+          ) AS active_restaurants,
+          COUNT(DISTINCT o.customer_id) AS active_customers
+        FROM orders o
+        WHERE o.status NOT IN ('pending_payment', 'payment_failed', 'cancelled')
+          AND DATE(o.created_at) BETWEEN $1 AND $2
+        GROUP BY DATE(o.created_at)
+        ORDER BY stat_date ASC`,
+        [start, end]
+      );
+    } else {
+      // Use materialized view for historical data
+      result = await query(
+        `SELECT stat_date, total_orders, gmv, platform_revenue, commission_revenue,
+                delivery_revenue, featured_revenue, active_restaurants, active_customers
+         FROM daily_revenue_stats
+         WHERE stat_date BETWEEN $1 AND $2
+         ORDER BY stat_date ASC`,
+        [start, end]
+      );
+    }
 
     // Build CSV with proper escaping
     const escapeCSV = (value: unknown): string => {

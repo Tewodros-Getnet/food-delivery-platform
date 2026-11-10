@@ -79,16 +79,59 @@ export async function processFeaturedPayment(
   const purchase = purchaseResult.rows[0];
 
   if (status === 'success') {
+    // Fix 1: Verify payment amount with Chapa before processing
+    try {
+      const { verifyPayment } = await import('./chapa.service');
+      const verification = await verifyPayment(paymentRef);
+      
+      if (verification.status !== 'success') {
+        logger.warn('Chapa verification status not success', { paymentRef, chapaStatus: verification.status });
+        await query(
+          `UPDATE featured_purchases 
+           SET payment_status = 'failed', updated_at = NOW()
+           WHERE payment_reference = $1 AND payment_status = 'pending'`,
+          [paymentRef]
+        );
+        return;
+      }
+
+      if (Math.abs(verification.amount - purchase.amount_paid) > 0.01) {
+        logger.error('Payment amount mismatch', {
+          paymentRef,
+          expected: purchase.amount_paid,
+          received: verification.amount,
+        });
+        await query(
+          `UPDATE featured_purchases 
+           SET payment_status = 'failed', updated_at = NOW()
+           WHERE payment_reference = $1 AND payment_status = 'pending'`,
+          [paymentRef]
+        );
+        return;
+      }
+    } catch (err) {
+      logger.error('Chapa verification failed', { paymentRef, error: err });
+      // Don't update to failed on network errors — let retry handle it
+      return;
+    }
+
     // Calculate expires_at from NOW (payment success time) + duration_days
     const expiresAt = new Date(Date.now() + purchase.duration_days * 24 * 60 * 60 * 1000);
 
-    // Update purchase status to paid and set expires_at
-    await query(
+    // Fix 4: Update with optimistic locking to prevent race condition
+    const updateResult = await query(
       `UPDATE featured_purchases 
        SET payment_status = 'paid', expires_at = $1, updated_at = NOW()
-       WHERE payment_reference = $2`,
+       WHERE payment_reference = $2 AND payment_status = 'pending'
+       RETURNING id`,
       [expiresAt, paymentRef]
     );
+
+    // If rowCount is 0, another webhook already processed this payment
+    if (updateResult.rowCount === 0) {
+      logger.warn('Featured purchase already processed', { paymentRef });
+      return;
+    }
 
     // Update restaurant featured_until to the calculated expires_at
     await query(
@@ -104,11 +147,11 @@ export async function processFeaturedPayment(
       expiresAt,
     });
   } else {
-    // Update purchase status to failed
+    // Update purchase status to failed with optimistic locking
     await query(
       `UPDATE featured_purchases 
        SET payment_status = 'failed', updated_at = NOW()
-       WHERE payment_reference = $1`,
+       WHERE payment_reference = $1 AND payment_status = 'pending'`,
       [paymentRef]
     );
 

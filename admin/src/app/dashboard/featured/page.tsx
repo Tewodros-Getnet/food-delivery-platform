@@ -10,7 +10,7 @@ interface FeaturedPurchase {
   pricing_duration: number;
   amount_paid: string;
   purchase_date: string;
-  expires_at: string;
+  expires_at: string | null;
   payment_status: 'pending' | 'paid' | 'failed';
   payment_reference: string;
 }
@@ -39,6 +39,10 @@ export default function FeaturedPlacementsPage() {
   };
 
   const filteredPurchases = purchases.filter((p) => {
+    if (!p.expires_at) {
+      // Pending purchases with null expires_at show in 'all' only
+      return activeTab === 'all';
+    }
     const now = new Date();
     const expiresAt = new Date(p.expires_at);
     if (activeTab === 'active') return expiresAt > now && p.payment_status === 'paid';
@@ -59,7 +63,23 @@ export default function FeaturedPlacementsPage() {
     );
   };
 
-  const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const formatDate = (iso: string | null) => {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  const formatExpires = (iso: string | null, status: string) => {
+    if (status === 'pending') return <span className="text-gray-500">—</span>;
+    if (status === 'failed') return <span className="text-red-600">Payment failed</span>;
+    if (!iso) return <span className="text-gray-500">—</span>;
+    const expiresAt = new Date(iso);
+    const isPast = expiresAt < new Date();
+    return (
+      <span className={isPast ? 'text-red-600' : 'text-gray-700'}>
+        {formatDate(iso)}
+      </span>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -73,8 +93,8 @@ export default function FeaturedPlacementsPage() {
       <div className="flex gap-2 border-b border-gray-200">
         {[
           { key: 'all', label: 'All', count: purchases.length },
-          { key: 'active', label: 'Active', count: purchases.filter(p => new Date(p.expires_at) > new Date() && p.payment_status === 'paid').length },
-          { key: 'expired', label: 'Expired', count: purchases.filter(p => new Date(p.expires_at) < new Date() || p.payment_status === 'failed').length },
+          { key: 'active', label: 'Active', count: purchases.filter(p => p.expires_at && new Date(p.expires_at) > new Date() && p.payment_status === 'paid').length },
+          { key: 'expired', label: 'Expired', count: purchases.filter(p => (p.expires_at && new Date(p.expires_at) < new Date()) || p.payment_status === 'failed').length },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -130,9 +150,7 @@ export default function FeaturedPlacementsPage() {
                   </td>
                   <td className="px-6 py-4 text-gray-700">{formatDate(p.purchase_date)}</td>
                   <td className="px-6 py-4">
-                    <span className={new Date(p.expires_at) < new Date() ? 'text-red-600' : 'text-gray-700'}>
-                      {formatDate(p.expires_at)}
-                    </span>
+                    {formatExpires(p.expires_at, p.payment_status)}
                   </td>
                   <td className="px-6 py-4">{getStatusBadge(p.payment_status)}</td>
                 </tr>

@@ -33,4 +33,6 @@ export const env = {
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
   ADMIN_URL: process.env.ADMIN_URL || 'http://localhost:3001',
   API_BASE_URL: process.env.API_BASE_URL || 'http://localhost:3000',
+  RESTAURANT_APP_URL: process.env.RESTAURANT_APP_URL || 'tana://payment-success',
+  CUSTOMER_APP_URL: process.env.CUSTOMER_APP_URL || 'fooddelivery://payment-success',
 };
