@@ -6,6 +6,14 @@ import {
   getPurchaseHistory 
 } from '../services/featured.service';
 
+// Mock Chapa service to avoid real API calls
+jest.mock('../services/chapa.service', () => ({
+  verifyPayment: jest.fn(),
+}));
+
+import { verifyPayment } from '../services/chapa.service';
+const mockVerifyPayment = verifyPayment as jest.Mock;
+
 describe('Featured Payment System', () => {
   let testRestaurantId: string;
   let testPricingId: string;
@@ -27,6 +35,11 @@ describe('Featured Payment System', () => {
     // Cleanup
     await query('DELETE FROM featured_purchases WHERE restaurant_id = $1', [testRestaurantId]);
     await query('DELETE FROM restaurants WHERE id = $1', [testRestaurantId]);
+  });
+
+  beforeEach(() => {
+    // Reset mocks before each test
+    mockVerifyPayment.mockReset();
   });
 
   describe('getFeaturedPricingTiers', () => {
@@ -89,6 +102,12 @@ describe('Featured Payment System', () => {
       // Create pending purchase (expires_at will be NULL)
       await createFeaturedPurchase(testRestaurantId, tiers[0].id, paymentRef, 500.00);
 
+      // Mock Chapa verification to return success with matching amount
+      mockVerifyPayment.mockResolvedValue({
+        status: 'success',
+        amount: 500.00,
+      });
+
       // Process successful payment (expires_at calculated from NOW + duration_days)
       await processFeaturedPayment(paymentRef, 'success');
 
@@ -122,6 +141,12 @@ describe('Featured Payment System', () => {
 
       // Create pending purchase
       await createFeaturedPurchase(testRestaurantId, tiers[1].id, paymentRef, 900.00);
+
+      // Mock Chapa verification to return failed status
+      mockVerifyPayment.mockResolvedValue({
+        status: 'failed',
+        amount: 900.00,
+      });
 
       // Process failed payment
       await processFeaturedPayment(paymentRef, 'failed');

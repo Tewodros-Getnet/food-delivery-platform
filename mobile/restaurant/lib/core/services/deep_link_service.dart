@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../features/featured/providers/featured_provider.dart';
 
 class DeepLinkService {
   static final DeepLinkService _instance = DeepLinkService._internal();
@@ -10,6 +12,12 @@ class DeepLinkService {
 
   final _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSubscription;
+  WidgetRef? _ref;
+
+  /// Set Riverpod ref for accessing providers
+  void setRef(WidgetRef ref) {
+    _ref = ref;
+  }
 
   /// Initialize deep link listening
   Future<void> initialize(BuildContext context) async {
@@ -59,19 +67,20 @@ class DeepLinkService {
         if (uri.host == 'payment-success') {
           if (context.mounted) {
             final txRef = uri.queryParameters['tx_ref'];
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  txRef != null 
-                    ? 'Payment successful! Your restaurant is now featured.'
-                    : 'Payment successful!',
+            if (txRef == null || txRef.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Invalid payment reference. Please check your purchase history.'),
+                  backgroundColor: Colors.orange,
+                  duration: Duration(seconds: 4),
                 ),
-                backgroundColor: Colors.green,
-                duration: const Duration(seconds: 4),
-              ),
-            );
-            // Navigate to featured history to see the purchase
-            GoRouter.of(context).go('/featured-history');
+              );
+              GoRouter.of(context).go('/featured-history');
+              return;
+            }
+
+            // Verify payment reference with backend before showing success
+            _verifyPaymentAndShowResult(context, txRef);
           }
         } else if (uri.host == 'payment-failed') {
           if (context.mounted) {
@@ -89,6 +98,76 @@ class DeepLinkService {
       }
     } catch (e) {
       debugPrint('Failed to handle deep link: $e');
+    }
+  }
+
+  /// Verify payment reference with backend and show appropriate message
+  Future<void> _verifyPaymentAndShowResult(BuildContext context, String txRef) async {
+    if (_ref == null) {
+      debugPrint('DeepLinkService: Riverpod ref not set, cannot verify payment');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not verify payment. Please check your purchase history.'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 4),
+          ),
+        );
+        GoRouter.of(context).go('/featured-history');
+      }
+      return;
+    }
+
+    try {
+      // Call verification endpoint via provider
+      final featuredService = _ref!.read(featuredProvider);
+      final purchase = await featuredService.verifyPaymentReference(txRef);
+      
+      if (context.mounted) {
+        if (purchase.paymentStatus == 'paid') {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Payment successful! Your restaurant is now featured.'),
+              backgroundColor: Colors.green,
+              duration: Duration(seconds: 4),
+            ),
+          );
+        } else if (purchase.paymentStatus == 'pending') {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Payment is being processed. Check back shortly.'),
+              backgroundColor: Colors.orange,
+              duration: Duration(seconds: 4),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Payment verification failed. Please contact support.'),
+              backgroundColor: Colors.red,
+              duration: Duration(seconds: 4),
+            ),
+          );
+        }
+        
+        // Navigate to purchase history
+        GoRouter.of(context).go('/featured-history');
+      }
+    } catch (e) {
+      debugPrint('Payment verification failed: $e');
+      
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().contains('not found') 
+              ? 'This payment does not belong to your restaurant.'
+              : 'Could not verify payment. Please check your purchase history.'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+        GoRouter.of(context).go('/featured-history');
+      }
     }
   }
 

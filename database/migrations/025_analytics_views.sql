@@ -77,3 +77,7 @@ BEGIN
   REFRESH MATERIALIZED VIEW CONCURRENTLY monthly_revenue_stats;
 END;
 $$ LANGUAGE plpgsql;
+
+-- Populate views on initial deployment
+REFRESH MATERIALIZED VIEW daily_revenue_stats;
+REFRESH MATERIALIZED VIEW monthly_revenue_stats;

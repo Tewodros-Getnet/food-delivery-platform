@@ -47,6 +47,18 @@ class FeaturedService {
     }
   }
 
+  /// Verify that a payment reference belongs to this restaurant
+  /// Returns the purchase if valid, throws if invalid/not found
+  Future<FeaturedPurchase> verifyPaymentReference(String txRef) async {
+    try {
+      final res = await _dioClient.dio.get('/restaurants/my/featured/verify/$txRef');
+      final data = res.data['data'] as Map<String, dynamic>;
+      return FeaturedPurchase.fromJson(data);
+    } catch (e) {
+      throw _parseError(e);
+    }
+  }
+
   String _parseError(Object e) {
     if (e is DioException) {
       final data = e.response?.data;

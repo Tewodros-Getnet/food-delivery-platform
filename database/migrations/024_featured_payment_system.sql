@@ -26,13 +26,16 @@ CREATE TABLE IF NOT EXISTS featured_purchases (
   restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
   pricing_id UUID NOT NULL REFERENCES featured_pricing(id) ON DELETE RESTRICT,
   purchase_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  expires_at TIMESTAMPTZ NOT NULL,
+  expires_at TIMESTAMPTZ NULL,
   payment_reference TEXT NOT NULL UNIQUE,
   payment_status TEXT NOT NULL CHECK (payment_status IN ('pending', 'paid', 'failed')),
   amount_paid NUMERIC(10, 2) NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+COMMENT ON COLUMN featured_purchases.expires_at IS 
+  'Set when payment succeeds. Clock starts from payment time, not purchase initiation.';
 
 -- Indexes for efficient querying
 CREATE INDEX IF NOT EXISTS idx_featured_purchases_restaurant_id
