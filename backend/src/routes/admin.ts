@@ -873,7 +873,8 @@ router.get('/analytics/export', ...adminAuth, async (req: Request, res: Response
     // Build CSV with proper escaping
     const escapeCSV = (value: unknown): string => {
       if (value === null || value === undefined) return '';
-      const str = String(value);
+      // Strip control characters except newline to prevent CSV injection
+      const str = String(value).replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '');
       // Quote strings that contain commas, quotes, or newlines
       if (str.includes(',') || str.includes('"') || str.includes('\n')) {
         return `"${str.replace(/"/g, '""')}"`;

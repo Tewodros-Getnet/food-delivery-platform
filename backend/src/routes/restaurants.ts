@@ -338,7 +338,7 @@ router.post('/my/featured/purchase', authenticate, authorize('restaurant'), asyn
       email: user.email,
       firstName: user.display_name || 'Restaurant Owner',
       callbackUrl: `${env.API_BASE_URL}/webhooks/chapa`,
-      returnUrl: env.RESTAURANT_APP_URL,
+      returnUrl: `${env.RESTAURANT_APP_URL}?tx_ref=${txRef}`,
     });
 
     res.json(successResponse({ 

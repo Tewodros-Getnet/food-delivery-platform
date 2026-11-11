@@ -58,11 +58,16 @@ class DeepLinkService {
         // Handle Chapa payment redirects
         if (uri.host == 'payment-success') {
           if (context.mounted) {
+            final txRef = uri.queryParameters['tx_ref'];
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Payment successful! Your restaurant is now featured.'),
+              SnackBar(
+                content: Text(
+                  txRef != null 
+                    ? 'Payment successful! Your restaurant is now featured.'
+                    : 'Payment successful!',
+                ),
                 backgroundColor: Colors.green,
-                duration: Duration(seconds: 4),
+                duration: const Duration(seconds: 4),
               ),
             );
             // Navigate to featured history to see the purchase
