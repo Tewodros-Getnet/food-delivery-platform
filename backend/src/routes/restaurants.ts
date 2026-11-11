@@ -278,6 +278,143 @@ router.get('/my/analytics', authenticate, authorize('restaurant'), async (req: R
     }));
   } catch (err) { next(err); }
 });
+// GET /restaurants/featured/pricing — public, returns active pricing tiers
+router.get('/featured/pricing', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { getFeaturedPricingTiers } = await import('../services/featured.service');
+    const tiers = await getFeaturedPricingTiers();
+    res.json(successResponse(tiers));
+  } catch (err) { next(err); }
+});
+
+// POST /restaurants/my/featured/purchase — restaurant owner purchases featured placement
+router.post('/my/featured/purchase', authenticate, authorize('restaurant'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { pricing_id } = req.body as { pricing_id: string };
+    if (!pricing_id) {
+      res.status(422).json({ success: false, data: null, error: 'pricing_id is required' });
+      return;
+    }
+
+    const { getRestaurantByOwner } = await import('../services/restaurant.service');
+    const restaurant = await getRestaurantByOwner(req.userId!);
+    if (!restaurant) { 
+      res.status(404).json({ success: false, data: null, error: 'Restaurant not found' }); 
+      return; 
+    }
+
+    // Check for existing pending purchase to prevent race condition
+    const { query: dbQuery } = await import('../config/database');
+    const existingPending = await dbQuery(
+      `SELECT id FROM featured_purchases 
+       WHERE restaurant_id = $1 AND payment_status = 'pending'
+       LIMIT 1`,
+      [restaurant.id]
+    );
+    if (existingPending.rows.length > 0) {
+      res.status(409).json({ 
+        success: false, 
+        data: null, 
+        error: 'A pending purchase already exists. Please complete or cancel it first.' 
+      });
+      return;
+    }
+
+    // Verify pricing tier exists
+    const { getFeaturedPricingTiers } = await import('../services/featured.service');
+    const tiers = await getFeaturedPricingTiers();
+    const selectedTier = tiers.find(t => t.id === pricing_id);
+    if (!selectedTier) {
+      res.status(422).json({ success: false, data: null, error: 'Invalid pricing tier' });
+      return;
+    }
+
+    // Generate tx_ref with 'featured-' prefix
+    const { v4: uuidv4 } = await import('uuid');
+    const txRef = `featured-${uuidv4()}`;
+
+    // Create pending purchase record
+    const { createFeaturedPurchase } = await import('../services/featured.service');
+    await createFeaturedPurchase(restaurant.id, pricing_id, txRef, selectedTier.price_etb);
+
+    // Get user info for Chapa
+    const userResult = await dbQuery<{ email: string; display_name: string }>(
+      'SELECT email, display_name FROM users WHERE id = $1',
+      [req.userId]
+    );
+    const user = userResult.rows[0];
+
+    // Initialize Chapa payment
+    const { initializePayment } = await import('../services/chapa.service');
+    const { env } = await import('../config/env');
+    const paymentResult = await initializePayment({
+      amount: selectedTier.price_etb,
+      currency: 'ETB',
+      txRef,
+      email: user.email,
+      firstName: user.display_name || 'Restaurant Owner',
+      callbackUrl: `${env.API_BASE_URL}/webhooks/chapa`,
+      returnUrl: `${env.RESTAURANT_APP_URL}?tx_ref=${txRef}`,
+    });
+
+    res.json(successResponse({ 
+      checkout_url: paymentResult.data.checkout_url,
+      tx_ref: txRef,
+    }));
+  } catch (err) { next(err); }
+});
+
+// GET /restaurants/my/featured/history — restaurant owner's purchase history
+router.get('/my/featured/history', authenticate, authorize('restaurant'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { getRestaurantByOwner } = await import('../services/restaurant.service');
+    const restaurant = await getRestaurantByOwner(req.userId!);
+    if (!restaurant) { 
+      res.status(404).json({ success: false, data: null, error: 'Restaurant not found' }); 
+      return; 
+    }
+
+    const { getPurchaseHistory } = await import('../services/featured.service');
+    const history = await getPurchaseHistory(restaurant.id);
+    res.json(successResponse(history));
+  } catch (err) { next(err); }
+});
+
+// GET /restaurants/my/featured/verify/:txRef — verify payment reference belongs to this restaurant
+router.get('/my/featured/verify/:txRef', authenticate, authorize('restaurant'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { txRef } = req.params;
+    
+    const { getRestaurantByOwner } = await import('../services/restaurant.service');
+    const restaurant = await getRestaurantByOwner(req.userId!);
+    if (!restaurant) { 
+      res.status(404).json({ success: false, data: null, error: 'Restaurant not found' }); 
+      return; 
+    }
+
+    // Fetch purchase and verify it belongs to this restaurant
+    const { query: dbQuery } = await import('../config/database');
+    const result = await dbQuery(
+      `SELECT fp.*, fpr.duration_days, fpr.price_etb
+       FROM featured_purchases fp
+       JOIN featured_pricing fpr ON fpr.id = fp.pricing_id
+       WHERE fp.payment_reference = $1 AND fp.restaurant_id = $2`,
+      [txRef, restaurant.id]
+    );
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ 
+        success: false, 
+        data: null, 
+        error: 'Payment reference not found or does not belong to this restaurant' 
+      });
+      return;
+    }
+
+    res.json(successResponse(result.rows[0]));
+  } catch (err) { next(err); }
+});
+
 // GET /restaurants/nearby — public, no auth
 router.get('/nearby', async (req: Request, res: Response, next: NextFunction) => {
   try {

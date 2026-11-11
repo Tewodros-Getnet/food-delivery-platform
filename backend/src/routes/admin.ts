@@ -724,7 +724,7 @@ router.get('/analytics', ...adminAuth, async (req: Request, res: Response, next:
     const start = startDate ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const end = endDate ?? new Date().toISOString();
 
-    const [totals, platformRevenue, byStatus, topRestaurants, topRiders, activeUsers, refundFailed] = await Promise.all([
+    const [totals, platformRevenue, featuredRevenue, byStatus, topRestaurants, topRiders, activeUsers, refundFailed, topPerformers] = await Promise.all([
       query(
         `SELECT COUNT(*) as total_orders, COALESCE(SUM(total), 0) as total_gmv
          FROM orders WHERE created_at BETWEEN $1 AND $2 AND status NOT IN ('pending_payment','payment_failed')`,
@@ -741,6 +741,14 @@ router.get('/analytics', ...adminAuth, async (req: Request, res: Response, next:
          FROM orders 
          WHERE created_at BETWEEN $1 AND $2
            AND status NOT IN ('pending_payment', 'payment_failed', 'cancelled')`,
+        [start, end]
+      ),
+      // Featured revenue from successful featured_purchases
+      query(
+        `SELECT COALESCE(SUM(amount_paid), 0) as featured_total
+         FROM featured_purchases
+         WHERE payment_status = 'paid'
+           AND purchase_date BETWEEN $1 AND $2`,
         [start, end]
       ),
       query(
@@ -770,6 +778,20 @@ router.get('/analytics', ...adminAuth, async (req: Request, res: Response, next:
         `SELECT COUNT(*) as count FROM orders WHERE payment_status = 'refund_failed'`,
         []
       ),
+      // Top performers: top 10 restaurants by order count with revenue and featured status
+      query(
+        `SELECT r.id, r.name, COUNT(o.id) as order_count,
+                COALESCE(SUM(o.total), 0) as revenue,
+                (r.featured_until > NOW()) as is_featured
+         FROM restaurants r
+         LEFT JOIN orders o ON o.restaurant_id = r.id
+           AND o.created_at BETWEEN $1 AND $2
+           AND o.status NOT IN ('pending_payment', 'payment_failed', 'cancelled')
+         GROUP BY r.id, r.name, r.featured_until
+         ORDER BY order_count DESC
+         LIMIT 10`,
+        [start, end]
+      ),
     ]);
 
     const revenueData = platformRevenue.rows[0];
@@ -780,6 +802,7 @@ router.get('/analytics', ...adminAuth, async (req: Request, res: Response, next:
       platformRevenue: parseFloat(revenueData.platform_earnings as string),
       commissions: parseFloat(revenueData.commission_total as string),
       deliveryRevenue: parseFloat(revenueData.delivery_revenue as string),
+      featuredRevenue: parseFloat(featuredRevenue.rows[0].featured_total as string),
       riderPayoutsPending: parseFloat(revenueData.rider_payouts_pending as string),
       restaurantPayoutsPending: parseFloat(revenueData.restaurant_payouts_pending as string),
       activeUsers: parseInt(activeUsers.rows[0].active_customers as string, 10),
@@ -787,8 +810,117 @@ router.get('/analytics', ...adminAuth, async (req: Request, res: Response, next:
       ordersByStatus: byStatus.rows,
       topRestaurants: topRestaurants.rows,
       topRiders: topRiders.rows,
+      topPerformers: topPerformers.rows,
       dateRange: { start, end },
     }));
+  } catch (err) { next(err); }
+});
+
+// GET /admin/analytics/export — CSV export of daily analytics
+router.get('/analytics/export', ...adminAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { startDate, endDate } = req.query as { startDate?: string; endDate?: string };
+    const start = startDate ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const end = endDate ?? new Date().toISOString().split('T')[0];
+    
+    const today = new Date().toISOString().split('T')[0];
+    const includesToday = end >= today;
+
+    // Fix 3: If querying today's date, get live data instead of materialized view
+    let result;
+    if (includesToday) {
+      // Use live query for the entire range to maintain consistency
+      result = await query(
+        `SELECT
+          DATE(o.created_at) AS stat_date,
+          COUNT(o.id) AS total_orders,
+          COALESCE(SUM(o.total), 0) AS gmv,
+          COALESCE(SUM(o.platform_revenue), 0) AS platform_revenue,
+          COALESCE(SUM(o.commission_amount), 0) AS commission_revenue,
+          COALESCE(SUM(o.platform_revenue - o.commission_amount), 0) AS delivery_revenue,
+          COALESCE(
+            (SELECT SUM(fp.amount_paid) 
+             FROM featured_purchases fp 
+             WHERE fp.payment_status = 'paid' 
+               AND DATE(fp.purchase_date) = DATE(o.created_at)
+            ), 0
+          ) AS featured_revenue,
+          (SELECT COUNT(DISTINCT r.id) 
+           FROM restaurants r 
+           WHERE r.status = 'approved' 
+             AND r.created_at <= DATE(o.created_at) + INTERVAL '1 day'
+          ) AS active_restaurants,
+          COUNT(DISTINCT o.customer_id) AS active_customers
+        FROM orders o
+        WHERE o.status NOT IN ('pending_payment', 'payment_failed', 'cancelled')
+          AND DATE(o.created_at) BETWEEN $1 AND $2
+        GROUP BY DATE(o.created_at)
+        ORDER BY stat_date ASC`,
+        [start, end]
+      );
+    } else {
+      // Use materialized view for historical data
+      result = await query(
+        `SELECT stat_date, total_orders, gmv, platform_revenue, commission_revenue,
+                delivery_revenue, featured_revenue, active_restaurants, active_customers
+         FROM daily_revenue_stats
+         WHERE stat_date BETWEEN $1 AND $2
+         ORDER BY stat_date ASC`,
+        [start, end]
+      );
+    }
+
+    // Build CSV with proper escaping
+    const escapeCSV = (value: unknown): string => {
+      if (value === null || value === undefined) return '';
+      // Strip control characters except newline to prevent CSV injection
+      const str = String(value).replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '');
+      // Quote strings that contain commas, quotes, or newlines
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const headers = ['Date', 'Orders', 'GMV', 'Platform Revenue', 'Commission', 'Delivery', 'Featured', 'Active Restaurants', 'Active Customers'];
+    const rows = result.rows.map((row: Record<string, unknown>) => [
+      escapeCSV(new Date(row.stat_date as Date).toISOString().split('T')[0]),
+      escapeCSV(row.total_orders ?? 0),
+      escapeCSV(parseFloat((row.gmv as string) ?? '0').toFixed(2)),
+      escapeCSV(parseFloat((row.platform_revenue as string) ?? '0').toFixed(2)),
+      escapeCSV(parseFloat((row.commission_revenue as string) ?? '0').toFixed(2)),
+      escapeCSV(parseFloat((row.delivery_revenue as string) ?? '0').toFixed(2)),
+      escapeCSV(parseFloat((row.featured_revenue as string) ?? '0').toFixed(2)),
+      escapeCSV(row.active_restaurants ?? 0),
+      escapeCSV(row.active_customers ?? 0),
+    ]);
+
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const filename = `analytics-${new Date().toISOString().split('T')[0]}.csv`;
+
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
+    res.setHeader('Content-Length', Buffer.byteLength(csv, 'utf8').toString());
+    res.send(csv);
+  } catch (err) { next(err); }
+});
+
+// GET /admin/featured/purchases — list all featured purchases
+router.get('/featured/purchases', ...adminAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await query(
+      `SELECT fp.id, fp.restaurant_id, fp.purchase_date, fp.expires_at,
+              fp.payment_status, fp.amount_paid, fp.payment_reference,
+              r.name as restaurant_name,
+              u.email as owner_email,
+              fpr.duration_days as pricing_duration
+       FROM featured_purchases fp
+       JOIN restaurants r ON r.id = fp.restaurant_id
+       JOIN users u ON u.id = r.owner_id
+       JOIN featured_pricing fpr ON fpr.id = fp.pricing_id
+       ORDER BY fp.purchase_date DESC`
+    );
+    res.json(successResponse(result.rows));
   } catch (err) { next(err); }
 });
 

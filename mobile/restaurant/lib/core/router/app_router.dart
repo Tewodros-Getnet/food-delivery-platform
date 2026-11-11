@@ -19,6 +19,8 @@ import '../../features/restaurant/screens/banner_screen.dart';
 import '../../features/restaurant/screens/images_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/riders/screens/my_riders_screen.dart';
+import '../../features/featured/screens/featured_purchase_screen.dart';
+import '../../features/featured/screens/featured_history_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authProvider);
@@ -123,6 +125,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/reviews',   builder: (_, __) => const RestaurantReviewsScreen()),
       GoRoute(path: '/banner',    builder: (_, __) => const PromoBannerScreen()),
       GoRoute(path: '/images',    builder: (_, __) => const RestaurantImagesScreen()),
+      GoRoute(path: '/featured-purchase', builder: (_, __) => const FeaturedPurchaseScreen()),
+      GoRoute(path: '/featured-history', builder: (_, __) => const FeaturedHistoryScreen()),
     ],
   );
 });
