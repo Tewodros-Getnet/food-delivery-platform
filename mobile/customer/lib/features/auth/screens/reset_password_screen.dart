@@ -54,7 +54,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen>
     if (token == null || token.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Invalid or missing reset token. Please request a new password reset.'),
+          content: Text('This password reset link has expired. Please request a new one'),
           backgroundColor: Colors.red,
         ),
       );

@@ -112,7 +112,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
     if (_lineCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter an address description'),
+          content: Text('Please give this address a name (like Home or Office)'),
         ),
       );
       return;

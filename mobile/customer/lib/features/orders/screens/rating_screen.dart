@@ -40,7 +40,7 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
     if (_restaurantRating == 0 && _riderRating == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Please rate at least the restaurant or rider')),
+            content: Text('Please give a rating to share your experience')),
       );
       return;
     }
@@ -64,7 +64,7 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
       setState(() => _submitting = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to submit rating: $e')),
+          const SnackBar(content: Text('We couldn\'t save your rating. Please try again')),
         );
       }
     }

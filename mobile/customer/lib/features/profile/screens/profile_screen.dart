@@ -57,7 +57,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Profile photo updated'),
+              content: const Text('Your photo has been updated'),
               backgroundColor: Colors.green),
         );
       }
@@ -65,7 +65,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Failed to upload photo'),
+              content: const Text('We couldn\'t upload your photo. Please try again'),
               backgroundColor: Colors.red),
         );
       }
@@ -485,7 +485,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                    content: Text('Profile updated'),
+                                    content: Text('Your profile has been saved'),
                                     backgroundColor: Colors.green),
                               );
                             }
@@ -493,8 +493,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             setS(() => saving = false);
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                    content: Text('Error: $e'),
+                                const SnackBar(
+                                    content: Text('We couldn\'t save your changes. Please try again'),
                                     backgroundColor: Colors.red),
                               );
                             }
@@ -597,7 +597,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           if (newCtrl.text.length < 8) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                  content: Text('Password must be at least 8 characters'),
+                                  content: Text('Please choose a password with at least 8 characters'),
                                   backgroundColor: Colors.red),
                             );
                             return;
@@ -615,7 +615,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                    content: Text('Password updated'),
+                                    content: Text('Your password has been changed successfully'),
                                     backgroundColor: Colors.green),
                               );
                             }
@@ -623,8 +623,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             setS(() => saving = false);
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                    content: Text('Failed: $e'),
+                                const SnackBar(
+                                    content: Text('We couldn\'t change your password. Please try again'),
                                     backgroundColor: Colors.red),
                               );
                             }

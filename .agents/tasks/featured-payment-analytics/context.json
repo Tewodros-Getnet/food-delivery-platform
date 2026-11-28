@@ -1,0 +1,32 @@
+{
+  "project_type": "Food delivery platform: Node.js/Express/TypeScript backend + Next.js/React admin + Flutter mobile apps",
+  "language": "TypeScript (backend/admin), Dart (mobile)",
+  "build_system": "npm for backend and admin, separate directories. No workspaces. Backend uses tsc, admin uses next build. Flutter uses flutter build.",
+  "test_framework": "Jest for backend (npm test, npm run test:coverage), Jest for admin (npm test). Backend has integration tests in src/tests/. Admin has tests in src/__tests__/. No test runner for Flutter found.",
+  "build_command": "Backend: cd backend && npm run build. Admin: cd admin && npm run build. Restaurant app: cd mobile/restaurant && flutter build apk",
+  "test_command": "Backend: cd backend && npm test. Admin: cd admin && npm test. Quick check: cd backend && npm test -- --testPathPattern=integration",
+  "verification_instructions": "For backend changes: run npm test in backend/ and verify affected tests pass. For admin UI: run npm run dev and manually verify UI in browser. For Flutter: run flutter test or build and install APK. Database migrations: apply manually using npm run migrate in backend/",
+  "snapshot_or_generated_files": "None found that get checked in. Build outputs (backend/dist, admin/.next) are gitignored.",
+  "environment_constraints": "Database: Supabase PostgreSQL (connection via env vars). Payment gateway: Chapa (Ethiopian). Currency: ETB. Backend runs on port from env.PORT. Admin dashboard already has analytics at /dashboard with date range filters. Featured restaurants column (featured_until TIMESTAMPTZ) already exists in restaurants table with index. Migration files in database/migrations/ numbered sequentially. Cron jobs managed in backend/src/services/scheduler.service.ts. No featured expiry cron job exists yet.",
+  "contribution_requirements": "Commit messages should be clear. Use existing patterns (services in backend/src/services/, routes in backend/src/routes/, admin pages in admin/src/app/dashboard/). Follow existing model/service/route/controller structure. Database migrations add IF NOT EXISTS checks. Tests use Jest with supertest for API tests.",
+  "key_patterns": "Backend: services export functions, routes use authenticate + authorize middleware, controllers handle request validation. Admin: pages are client components ('use client'), use api helper from @/lib/api, follow existing UI patterns (rounded-2xl cards, orange-500 primary color, Tailwind classes). Flutter: Riverpod for state, providers in features/<feature>/providers/, screens in features/<feature>/screens/, models in features/<feature>/models/. Featured management UI already exists in admin (restaurants page has Feature button calling PUT /restaurants/:id/feature with featured_until). Chapa payment integration exists (chapa.service.ts with initializePayment and verifyPayment). Commission and payout tracking exists (commission_rate, commission_amount, restaurant_payout, rider_payout columns in orders). Analytics endpoint exists at GET /admin/analytics with date range support.",
+  "relevant_files": [
+    "backend/src/services/scheduler.service.ts",
+    "backend/src/services/restaurant.service.ts",
+    "backend/src/services/chapa.service.ts",
+    "backend/src/services/payout.service.ts",
+    "backend/src/routes/admin.ts",
+    "backend/src/routes/restaurants.ts",
+    "admin/src/app/dashboard/page.tsx",
+    "admin/src/app/dashboard/restaurants/page.tsx",
+    "admin/src/app/dashboard/orders/page.tsx",
+    "admin/src/app/dashboard/users/page.tsx",
+    "database/migrations/018_featured_restaurants.sql",
+    "database/migrations/022_commission_system.sql",
+    "database/migrations/023_payout_system.sql",
+    "mobile/restaurant/lib/main.dart",
+    "mobile/restaurant/lib/features/payouts/",
+    "mobile/restaurant/lib/features/restaurant/screens/analytics_screen.dart"
+  ],
+  "directory_structure": "Root has backend/, admin/, mobile/, database/. Backend has src/ with config/, controllers/, middleware/, models/, routes/, services/, tests/, utils/. Admin has src/ with app/, components/, lib/. Restaurant app has lib/ with core/, features/. Migrations in database/migrations/."
+}

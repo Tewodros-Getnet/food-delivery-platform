@@ -45,13 +45,13 @@ class _DisputeScreenState extends ConsumerState<DisputeScreen> {
   Future<void> _submit() async {
     if (_selectedCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a category')),
+        const SnackBar(content: Text('Please tell us what kind of issue you\'re reporting')),
       );
       return;
     }
     if (_reasonCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please describe the issue')),
+        const SnackBar(content: Text('Please describe what went wrong with your order')),
       );
       return;
     }
@@ -74,7 +74,7 @@ class _DisputeScreenState extends ConsumerState<DisputeScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to submit: $e'),
+            content: const Text('We couldn\'t submit your report. Please try again'),
             backgroundColor: Colors.red,
           ),
         );

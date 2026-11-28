@@ -139,7 +139,7 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Your order was not accepted by the restaurant. A refund has been initiated.',
+                'The restaurant couldn\'t accept your order right now. Your payment will be refunded within 3-5 business days.',
               ),
               backgroundColor: Colors.red,
               duration: Duration(seconds: 6),
@@ -176,7 +176,7 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('🛵 Your rider is less than 500m away!'),
+                  content: Text('🛵 Your delivery is almost here! Less than 500m away'),
                   backgroundColor: Colors.deepOrange,
                   duration: Duration(seconds: 5),
                 ),
@@ -603,7 +603,7 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content:
-                  Text('All items from this order are currently unavailable'),
+                  Text('Sorry, these items are not available right now'),
               backgroundColor: Colors.red,
             ),
           );
@@ -627,8 +627,8 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
         if (unavailable.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(
-                  'Skipped unavailable: ${unavailable.map((i) => i.itemName).join(', ')}'),
+              content: const Text(
+                  'Some items were not available and have been removed from your order'),
               backgroundColor: Colors.orange,
               duration: const Duration(seconds: 3),
             ),
@@ -640,7 +640,7 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to reorder: $e')),
+          const SnackBar(content: Text('We couldn\'t place this order. Please try again')),
         );
       }
     }

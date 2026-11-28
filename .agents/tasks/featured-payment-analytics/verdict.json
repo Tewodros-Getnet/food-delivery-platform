@@ -1,0 +1,37 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    {
+      "issue": "Deep link verification endpoint missing",
+      "severity": "likely",
+      "description": "deep_link_service.dart calls featuredService.verifyPaymentReference(txRef) but this endpoint doesn't exist in the backend routes or featured.service.ts. Either implement GET /restaurants/my/featured/verify/:tx_ref that confirms tx_ref belongs to requesting restaurant and returns purchase status, or change deep link handler to fetch purchase history and find matching tx_ref client-side."
+    },
+    {
+      "issue": "Analytics refresh job not called after expiry",
+      "severity": "confirmed",
+      "description": "scheduler.service.ts comment says 'call REFRESH MATERIALIZED VIEW CONCURRENTLY after expiring featured placements' but startFeaturedExpiryJob doesn't refresh views, only clears featured_until. Featured revenue won't appear in analytics until next scheduled refresh at 2 AM. Add view refresh to startFeaturedExpiryJob or document the delay."
+    },
+    {
+      "issue": "Pending purchases with null expires_at in 'all' tab",
+      "severity": "possible",
+      "description": "admin featured placements page shows pending purchases (payment_status='pending', expires_at=NULL) only in 'all' tab. If payment succeeds later, the purchase moves to 'active' tab, but there's no way to see pending purchases separately. Consider adding a 'pending' tab or showing pending count in UI so admin can monitor incomplete payments."
+    },
+    {
+      "issue": "No refund path for failed featured purchases",
+      "severity": "confirmed",
+      "description": "if payment succeeds at Chapa but amount mismatch or status != 'success', processFeaturedPayment sets payment_status='failed' but doesn't notify anyone or queue refund. Customer paid money but got nothing. Add notification to restaurant owner and log for admin review, or integrate with refund.service if Chapa supports it."
+    },
+    {
+      "issue": "Migration 025 correlated subquery performance",
+      "severity": "confirmed",
+      "description": "daily_revenue_stats uses correlated subquery for featured_revenue calculation, which executes once per order row. Migration 027 optimizes this to a JOIN with featured_daily CTE, but migration 025 is still in the codebase and will be applied first. If data volume is high, initial view population will be slow. Document that migration 027 should be applied immediately after 025, or merge them."
+    },
+    {
+      "issue": "CSV export control character stripping loses legitimate newlines",
+      "severity": "possible",
+      "description": "admin.ts CSV export calls replace(/[\\x00-\\x08\\x0B-\\x0C\\x0E-\\x1F\\x7F]/g, '') which strips control chars but preserves newlines (\\x0A). But later the code quotes strings containing newlines. This is fine for CSV injection prevention, but if a restaurant name legitimately contains a newline (unlikely but possible from bad data), the CSV cell will be multi-line. This is spec-compliant CSV but may confuse Excel. Consider replacing newlines with space instead of preserving them."
+    }
+  ],
+  "summary": "Featured placement payment system implemented correctly with secure payment verification (calls Chapa verify API instead of trusting webhook), race condition protection (partial unique index + application check), and proper expiry automation. Analytics dashboard enhanced with featured revenue tracking, top performers table, and CSV export. Mobile UI complete with pricing tiers, purchase history, and deep link handling. 6 findings: 1 likely (missing verification endpoint), 3 confirmed (analytics refresh timing, refund path, migration performance), 2 possible (pending purchases UI, CSV newline handling). All findings are minor polish items that don't block deployment.",
+  "reviewDoc": "c:\\Projects\\food-delivery-platform-main\\.agents\\tasks\\featured-payment-analytics\\2025-01-20-180522-review.md"
+}

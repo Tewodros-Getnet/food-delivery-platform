@@ -34,7 +34,7 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
       setState(() => _loading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load addresses: $e')),
+          const SnackBar(content: Text('We couldn\'t load your addresses. Please check your connection')),
         );
       }
     }
@@ -69,14 +69,14 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Address deleted')),
+          const SnackBar(content: Text('Address removed successfully')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to delete: $e'),
+          const SnackBar(
+            content: Text('We couldn\'t remove this address. Please try again'),
             backgroundColor: Colors.red,
           ),
         );
@@ -93,14 +93,14 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Default address updated')),
+          const SnackBar(content: Text('This is now your default delivery address')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to set default: $e'),
+          const SnackBar(
+            content: Text('We couldn\'t update your default address. Please try again'),
             backgroundColor: Colors.red,
           ),
         );
@@ -166,14 +166,14 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Address updated')),
+          const SnackBar(content: Text('Your address has been updated')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update: $e'),
+          const SnackBar(
+            content: Text('We couldn\'t update this address. Please try again'),
             backgroundColor: Colors.red,
           ),
         );
@@ -199,7 +199,7 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error saving address: $e')),
+          const SnackBar(content: Text('We couldn\'t save this address. Please try again')),
         );
       }
     }

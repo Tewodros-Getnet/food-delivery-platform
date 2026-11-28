@@ -146,7 +146,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to send: $e')),
+            const SnackBar(content: Text('Message not sent. Please check your connection and try again')),
           );
         }
       } finally {

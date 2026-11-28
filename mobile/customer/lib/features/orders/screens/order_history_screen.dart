@@ -195,7 +195,7 @@ class _OrderCardState extends ConsumerState<_OrderCard> {
       if (full.items.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('No items found')),
+            const SnackBar(content: Text('No items in this order')),
           );
         }
         return;
@@ -207,7 +207,7 @@ class _OrderCardState extends ConsumerState<_OrderCard> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('${restaurant.name} is closed'),
+              content: const Text('This restaurant is currently closed. Please try again during opening hours'),
               backgroundColor: Colors.red,
             ),
           );
@@ -222,7 +222,7 @@ class _OrderCardState extends ConsumerState<_OrderCard> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('All items are currently unavailable'),
+              content: Text('Sorry, these items are not available right now'),
               backgroundColor: Colors.red,
             ),
           );
@@ -245,7 +245,7 @@ class _OrderCardState extends ConsumerState<_OrderCard> {
           final names = unavailableItems.map((i) => i.itemName).join(', ');
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Some items unavailable and were skipped: $names'),
+              content: const Text('Some items were not available and have been removed'),
               backgroundColor: Colors.orange,
               duration: const Duration(seconds: 4),
             ),
@@ -257,8 +257,8 @@ class _OrderCardState extends ConsumerState<_OrderCard> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to reorder: $e'),
+          const SnackBar(
+            content: Text('We couldn\'t place this order. Please try again'),
             backgroundColor: Colors.red,
           ),
         );

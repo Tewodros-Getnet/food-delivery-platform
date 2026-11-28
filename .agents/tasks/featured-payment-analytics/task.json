@@ -1,0 +1,7 @@
+{
+  "task_id": "task-featured-payment-analytics",
+  "task_description": "Implement restaurant featured placement payment system with pricing tiers (7/14/30 days at 500/900/1500 ETB) and comprehensive analytics dashboard showing revenue breakdown (commission, delivery, featured), top performers, date range filters, and CSV export",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}
